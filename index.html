@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cafe daily cash-up</title>
+<meta name="claude:search" content="A daily cash-up and sales reconciliation app for a cafe with separate owner and staff logins. Staff sign in to enter the cash count and sales by payment mode; the owner uploads the POS end-of-day report and bank, e-wallet and delivery statements and sees whether staff figures and money received match the POS, who entered what, and whether each cashout was collected. Pink sidebar, cream background and rounded cards like a back-office dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe9,#1a1517);--card:light-dark(#fff,#241d20);--ink:light-dark(#3b2a2f,#f3e9ec);--mut:light-dark(#7d6b70,#b9a8ad);--line:light-dark(#e8ddd6,#3a2f33);--soft:light-dark(#faf6f2,#2c2427);--pink:light-dark(#e0527e,#a8325a);--acc:light-dark(#d9416f,#ff8fb0);--ok:light-dark(#3f7d2e,#93d47e);--bad:light-dark(#d23f36,#ff7d72);--warn:light-dark(#c4661a,#f2a65a);--blue:light-dark(#3a63a8,#94b4ec);--okf:light-dark(#eef6e6,#203019);--badf:light-dark(#fdecec,#3b201e);--warnf:light-dark(#fdf3e6,#35281a);--waitf:light-dark(#f1eef0,#2d272a);--field:light-dark(#fff,#1d1719)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.15;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+button.pri{background:var(--pink);border-color:var(--pink);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--acc);font-weight:700}
+table{border-collapse:collapse;width:100%}
+th{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:left;padding:10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.chip{display:inline-block;padding:4px 11px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.wait{color:var(--mut)}
+.chip.ok{background:var(--okf)}.chip.bad{background:var(--badf)}.chip.warn{background:var(--warnf)}.chip.wait{background:var(--waitf)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+body{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+aside{background:var(--pink);color:#fff;position:sticky;top:0;height:100vh;overflow-y:auto;padding-bottom:20px;display:flex;flex-direction:column}
+.brand{padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,.25)}
+.brand b{display:block;font-size:19px;font-weight:800}
+.brand span{font-size:16px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:700}
+.who{display:none;margin:14px 12px 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.12);gap:10px;align-items:center}
+.who i{font-style:normal;width:38px;height:38px;border-radius:50%;background:#4a7fd0;display:grid;place-items:center;font-weight:800;flex:none}
+.who b{display:block;font-size:17px;line-height:1.2}.who small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;font-weight:700}
+nav p{margin:22px 18px 6px;font-size:14px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+nav a{display:flex;gap:10px;align-items:center;padding:11px 18px;color:#fff;text-decoration:none;font-weight:600;font-size:16px}
+nav a:hover{background:rgba(0,0,0,.06)}
+nav a[aria-current]{background:rgba(0,0,0,.14);font-weight:800}
+#out{display:none;margin:auto 12px 0;background:rgba(0,0,0,.14);border:0;color:#fff}
+.topbar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:16px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.greet{margin:0;color:var(--acc);font-weight:800;font-size:18px}
+.sub{margin:0;color:var(--ink);font-size:15px}
+.dbar{display:flex;gap:6px;align-items:center}
+.dbar input{width:auto}
+.dbar button{padding:0 12px}
+#note{display:none;background:var(--warnf);color:var(--ink);padding:10px 24px;font-size:14px;font-weight:600}
+@media(max-width:860px){body{display:block}aside{height:auto;position:sticky;z-index:6;padding:0;flex-direction:row;flex-wrap:wrap;align-items:center}.brand{padding:10px 16px;border:0;display:flex;gap:10px;align-items:baseline}.brand span{font-size:13px}.who{display:none!important}nav{display:flex;overflow-x:auto;padding:0 8px 6px;width:100%;order:3}nav p{display:none}nav a{flex:none;padding:8px 12px;border-radius:10px}#out{margin:0 12px 0 auto;min-height:36px}.topbar{position:static;padding:12px 16px}}
+</style>
+<aside>
+  <div class="brand"><b>Oh Hey There</b><span>Cash-up</span></div>
+  <div class="who" id="who"></div>
+  <nav id="nav"></nav>
+  <button id="out">Sign out</button>
+</aside>
+<div class="content">
+<header class="topbar">
+  <div><p class="greet" id="greet">Hello</p><p class="sub" id="sub">Daily cash-up</p></div>
+  <div class="dbar" id="dbar"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Business date"><button id="next" aria-label="Next day">›</button><button id="tday">Today</button></div>
+</header>
+<div id="note" role="status"></div>
+<style>
+main{padding:24px 24px 64px;max-width:1240px}
+.verdict{padding:0 0 18px}
+.verdict>p.mut{margin:0 0 4px;font-weight:700}
+.verdict h2{font-size:clamp(26px,4vw,38px);margin-bottom:16px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px}
+.figs div{display:flex;flex-direction:column-reverse;justify-content:flex-end;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:14px;padding:16px 18px}
+.figs div:nth-child(2){border-top-color:var(--warn)}.figs div:nth-child(3){border-top-color:var(--blue)}.figs div:nth-child(4){border-top-color:var(--pink)}.figs div:nth-child(5){border-top-color:var(--bad)}.figs div:nth-child(6){border-top-color:var(--blue)}
+.figs div b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ok)}
+.figs div:nth-child(3) b{color:var(--blue)}
+.figs div b.bad{color:var(--bad)}.figs div b.warn{color:var(--warn)}
+.figs div span{font-size:13px;color:var(--mut);font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.tcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--pink);border-radius:14px;padding:6px 10px}
+.rec td input{max-width:140px;text-align:right;margin-left:auto;display:block}
+.rec tr.tot td{font-weight:800;background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-top:22px}
+.card{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:14px;padding:18px 20px;background:var(--card)}
+.grid .card:nth-child(2){border-top-color:var(--pink)}.grid .card:nth-child(3){border-top-color:var(--blue)}.grid .card:nth-child(4){border-top-color:var(--warn)}
+.card h3{font-size:19px;margin-bottom:12px;color:var(--acc)}
+.big{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lines div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.lines div:last-child{border:0;font-weight:800}
+label{display:block;font-size:13px;font-weight:800;color:var(--mut);margin-bottom:4px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
+.den{display:grid;grid-template-columns:70px minmax(0,1fr) 110px;gap:8px 12px;align-items:center}
+.den b{font-variant-numeric:tabular-nums}
+.toggle[aria-pressed=true]{background:var(--okf);color:var(--ok);border-color:var(--ok)}
+pre.rep{background:var(--okf);border:1px solid var(--line);padding:14px;border-radius:10px;font-size:15px;margin:10px 0;white-space:pre-wrap}
+.help{font-size:14px;color:var(--mut);max-width:70ch}
+.sec{margin-top:28px}
+.sec>h2{font-size:22px;margin-bottom:6px;color:var(--acc)}
+.files a{display:block;padding:4px 0}
+.hist td{padding:9px}
+.hist tr.click{cursor:pointer}
+.hist tr.click:hover{background:var(--soft)}
+.box{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:14px;padding:16px}
+.login{max-width:420px;margin:6vh auto 0;border-top-color:var(--pink)}
+.login h2{font-size:26px;color:var(--acc);margin-bottom:4px}
+.login form{display:grid;gap:12px;margin-top:16px}
+.ent{padding:10px 0;border-bottom:1px dashed var(--line)}.ent:last-child{border:0}
+.zgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
+.zdrop{display:grid;place-items:center;min-height:220px;border:2px dashed var(--line);border-radius:12px;background:var(--soft);cursor:pointer;overflow:hidden;color:var(--mut);font-weight:700;margin:0}
+.zdrop img{width:100%;max-height:360px;object-fit:contain;display:block}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.vh:focus-visible+*,.zs:focus-within .zdrop{outline:2px solid var(--acc)}
+.miss{background:var(--badf);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;margin:8px 0}
+</style>
+<main id="main"><p class="mut">Loading…</p></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ======= SETUP: paste your Supabase details here ======= */
+const SUPABASE_URL='PASTE_YOUR_PROJECT_URL';        // e.g. https://abcdxyz.supabase.co
+const SUPABASE_ANON_KEY='PASTE_YOUR_ANON_PUBLIC_KEY'; // Project Settings → API → anon public
+const LOGIN_DOMAIN='oht-cashup.app';                 // leave as is (must match the staff-admin function)
+/* ======================================================= */
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const main=$('#main');
+const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>ymd(new Date());
+const pY=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pY(s);d.setDate(d.getDate()+n);return ymd(d)};
+const nice=s=>pY(s).toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+const r2=n=>Math.round(n*100)/100;
+const peso=n=>n==null||isNaN(n)?'—':(n<0?'−':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sgn=n=>n==null?'—':(n>0?'+':'')+peso(n);
+const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isNaN(v)?null:v;let s=String(v).trim();const neg=/^\(.*\)$/.test(s)||/^-/.test(s)||/^₱?\s*-/.test(s);s=s.replace(/[^0-9.]/g,'');if(!s||s==='.')return null;const n=parseFloat(s);return isNaN(n)?null:(neg?-n:n)};
+const tm=at=>at?new Date(at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const DEN=[1000,500,200,100,50,20];
+const CH=[{k:'cash',n:'Cash'},{k:'gcash',n:'GCash'},{k:'grab',n:'Grab'},{k:'panda',n:'FoodPanda'},{k:'gterm',n:'Grab Terminal'},{k:'bank',n:'Bank transfer',s:'UnionBank'}];
+const DEF={label:'OHT Report',float:3000,tol:1,fee:{gcash:0,grab:0,panda:0,gterm:0,bank:0}};
+const IDLE=15*60*1000;
+
+let SB=null,DB=null,ME=null,SAMPLE=true;const SIGNED={},SIGNING={};
+let ROLE=null,SESS=null,asStaff=false,loginErr='',lastName='',setOwnerPw=false;
+let DAYS={},VER={},ENT={},STAFF=null,CFG={...DEF};
+let cur=today(),month=null,imp=null,subbed=false;
+const draft={},posDraft={};
+
+function note(t){const n=$('#note');n.textContent=t||'';n.style.display=t?'block':'none'}
+const sname=(id,fb)=>STAFF?.[id]?.name||fb||'Unknown';
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+/* ---------- calculations ---------- */
+const tol=()=>+CFG.tol||0;
+function status(net,act){
+  if(net==null&&act==null)return{st:'none',diff:null};
+  if(net==null)return{st:'nopos',diff:null};
+  if(act==null)return net===0?{st:'ok',diff:0}:{st:'wait',diff:null};
+  const diff=r2(act-net);return{st:Math.abs(diff)<=tol()?'ok':diff<0?'short':'over',diff};
+}
+function cmpPS(exp,stf){
+  if(exp==null&&stf==null)return{ps:'none',pd:null};
+  if(exp==null)return{ps:'nopos',pd:null};
+  if(stf==null)return{ps:'nostaff',pd:null};
+  const pd=r2(stf-exp);return{ps:Math.abs(pd)<=tol()?'ok':pd<0?'short':'over',pd};
+}
+const SH=['AM','PM'];
+const shiftOf=()=>new Date().getHours()<14?'AM':'PM';
+function shiftsFor(date){const o={};for(const k of SH){const e=ENT[`${date}--${k}`];o[k]=e?{id:`${date}--${k}`,...e}:null}return o}
+function entriesFor(date){const o=shiftsFor(date);return SH.map(k=>o[k]).filter(Boolean)}
+function missingOf(e){if(!e)return['no entry'];const m=[];for(const ch of CH)if(num(e.sales?.[ch.k])==null)m.push(ch.n);if(num(e.sales?.pos)==null)m.push('POS total');if(!e.count)m.push('cash count');return m}
+const bad=x=>x==='short'||x==='over';
+function calc(date){
+  const d=DAYS[date]||{},V=VER[date]||{},pos=d.pos||{},act=d.actual||{};
+  const S=shiftsFor(date);
+  const shifts=SH.map(k=>{
+    const e=S[k],c=e?.count||null,v=V[k]||{};
+    const cs=c?r2((+c.total||0)-(+c.floatIn||0)+(+c.payouts||0)):null;
+    const fl=c?(+c.floatIn||0):(+CFG.float||0);const ceRaw=num(e?.sales?.cash);const ce=ceRaw==null?null:r2(ceRaw-fl);const cashChk=cs==null||ce==null?null:r2(cs-ce);
+    const cashout=c&&k==='PM'?+c.cashout:null,oc=num(v.ownerCount),own=cashout==null||oc==null?null:r2(oc-cashout);
+    const ownSt=own==null?(v.collected&&cashout!=null?'wait':'none'):Math.abs(own)<=tol()?'ok':own<0?'short':'over';
+    return{k,e,c,v,cs,ce,ceRaw,fl,cashChk,cashout,oc,own,ownSt,missing:missingOf(e)};
+  });
+  const sumS=f=>{const vals=shifts.map(f).filter(x=>x!=null);return vals.length?r2(vals.reduce((a,b)=>a+b,0)):null};
+  const rows=CH.map(ch=>{
+    const exp=num(pos[ch.k]);const per={};for(const sh of shifts)per[sh.k]=ch.k==='cash'?sh.ce:num(sh.e?.sales?.[ch.k]);
+    const stf=per.PM;
+    const fee=ch.k==='cash'?0:(+CFG.fee?.[ch.k]||0);const net=exp==null?null:r2(exp*(1-fee/100));
+    let a=null,src='';
+    if(ch.k==='cash'){const pc=shifts[1].c;a=shifts[1].cs;if(a!=null)src=`Drawer ${peso(+pc.total||0)} − ${peso(+pc.floatIn||0)} float${+pc.payouts?` + ${peso(+pc.payouts)} paid out`:''}`}
+    else if(act[ch.k]&&act[ch.k].amt!=null){a=+act[ch.k].amt;src=act[ch.k].src||'Manual entry'}
+    return{...ch,exp,per,stf,fee,net,a,src,...status(net,a),...cmpPS(exp,stf)};
+  });
+  const perT={};for(const sh of shifts)perT[sh.k]=num(sh.e?.sales?.pos);
+  const posT=num(pos.total),stfT=perT.PM;const tot=cmpPS(posT,stfT);
+  const posSum=r2(rows.reduce((s,r)=>s+(r.exp||0),0)),got=r2(rows.reduce((s,r)=>s+(r.a||0),0)),netSum=r2(rows.reduce((s,r)=>s+(r.net||0),0));
+  const am=shifts[0],pm=shifts[1];
+  const handover=null;const cashout=pm.cashout;const amCashOff=am.cashChk!=null&&Math.abs(am.cashChk)>tol();
+  const recvIssues=rows.filter(r=>bad(r.st)).length;
+  const staffIssues=rows.filter(r=>bad(r.ps)).length+(bad(tot.ps)?1:0);
+  const shiftIssues=(bad(pm.ownSt)?1:0)+(pm.cashChk!=null&&Math.abs(pm.cashChk)>tol()?1:0);
+  const issues=recvIssues+staffIssues+shiftIssues;
+  const pending=rows.filter(r=>r.st==='wait'||r.st==='nopos').length;
+  const missingShifts=shifts.filter(sh=>!sh.e).map(sh=>sh.k);
+  const has=!!(d.pos||shifts.some(sh=>sh.e)||Object.keys(act).length);
+  const collectedN=pm.cashout!=null&&pm.v.collected?1:0,cashoutN=pm.cashout!=null?1:0;
+  return{d,shifts,rows,perT,posT,stfT,tot,posSum,got,netSum,cashout,handover,issues,staffIssues,pending,missingShifts,has,hasPos:!!d.pos,collectedN,cashoutN,am,pm,amCashOff};
+}
+const LBL={ok:'Match',short:'Short',over:'Over',wait:'Awaiting',nopos:'No POS upload',nostaff:'Not entered',none:'—'};
+const CLS={ok:'ok',short:'bad',over:'warn',wait:'wait',nopos:'wait',nostaff:'bad',none:'wait'};
+const chip=(st,diff)=>`<span class="chip ${CLS[st]}">${st==='ok'?'✓ ':''}${LBL[st]}${(st==='short'||st==='over')&&diff!=null?' '+h(sgn(diff)):''}</span>`;
+
+/* ---------- db helpers ---------- */
+const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+function merge(a,b){const o={...(isObj(a)?a:{})};for(const k in b){o[k]=isObj(b[k])&&isObj(o[k])?merge(o[k],b[k]):b[k]}return o}
+function sbErr(error){const e=new Error(error?.message||'error');e.code=error?.code==='42501'||/row-level security|permission/i.test(error?.message||'')?'invalid_argument':(error?.code||'error');return e}
+function docRef(path){const [t,id]=path.split('/');return{
+  async get(){const {data,error}=await SB.from(t).select(t==='entries'?'data,staff_id':'data').eq('id',id).maybeSingle();if(error)throw sbErr(error);return{exists:!!data,data:()=>data?(t==='entries'?{...data.data,staffId:data.staff_id}:data.data):undefined}},
+  async set(d){const row={id,data:d,updated_at:new Date().toISOString()};if(t==='entries')row.staff_id=d.staffId;const {error}=await SB.from(t).upsert(row);if(error)throw sbErr(error);reloadT(t)},
+  async update(p){const s=await this.get();return this.set(merge(s.data()||{},p))},
+  async delete(){const {error}=await SB.from(t).delete().eq('id',id);if(error)throw sbErr(error);reloadT(t)}}}
+async function saveDoc(path,patch){
+  if(!DB){note('Not connected.');throw new Error('no db')}
+  try{await DB.doc(path).update(patch)}
+  catch(e){note(e?.code==='invalid_argument'?'This account isn’t allowed to save that.':'Could not save: '+(e?.message||e));throw e}
+}
+const saveDay=(date,p)=>saveDoc('days/'+date,p);
+const saveVer=(date,p)=>saveDoc('verify/'+date,p);
+async function upload(file,kind){
+  const safe=(file.name||'file').replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);const path=`${cur}/${Date.now()}-${safe}`;
+  const {error}=await SB.storage.from('files').upload(path,file,{contentType:file.type||undefined});
+  if(error){note('File not stored ('+error.message+').');return null}
+  return{id:path,name:file.name||'file',kind,at:Date.now()};
+}
+function signed(id){if(SIGNED[id])return SIGNED[id];if(!SIGNING[id]&&SB){SIGNING[id]=1;SB.storage.from('files').createSignedUrl(id,3600).then(({data})=>{if(data?.signedUrl){SIGNED[id]=data.signedUrl;render()}})}return''}
+async function fn(name,body){const {data,error}=await SB.functions.invoke(name,{body});if(error){let msg=error.message;try{const j=await error.context.json();msg=j.error||msg}catch(e){}throw new Error(msg)}if(data?.error)throw new Error(data.error);return data}
+
+/* ---------- file parsing ---------- */
+let xlsxP=null;
+function loadXLSX(){if(window.XLSX)return Promise.resolve();return xlsxP||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>{xlsxP=null;no(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)})}
+async function readRows(file){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return{rows:XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),csv:XLSX.utils.sheet_to_csv(ws)}}
+const isSheet=f=>/\.(csv|xlsx|xls|txt)$/i.test(f.name);
+function classify(t){
+  t=String(t||'').toLowerCase().trim();if(!t)return null;
+  if(/panda/.test(t))return'panda';
+  if(/grab/.test(t)&&/terminal|card|qr|pos|pay/.test(t))return'gterm';
+  if(/grab/.test(t))return'grab';
+  if(/g\s?-?cash/.test(t))return'gcash';
+  if(/union|bank|transfer|instapay|pesonet|\bbdo\b|\bbpi\b/.test(t))return'bank';
+  if(/cash\s?out|cash\s?in|petty|cashier|change due/.test(t))return null;
+  if(/^cash\b|cash sales|cash payment|\bcash$/.test(t))return'cash';
+  return null;
+}
+function detectPOS(rows){
+  const out={},how=[];
+  for(let i=0;i<Math.min(rows.length,30);i++){
+    const r=rows[i].map(x=>String(x).toLowerCase());
+    const mc=r.findIndex(x=>/payment|method|tender|mode|pay type/.test(x));
+    const ac=r.findIndex(x=>/net|amount|total|paid/.test(x)&&!/qty|count|discount|tax/.test(x));
+    if(mc>=0&&ac>=0){let n=0;const s={};
+      for(const row of rows.slice(i+1)){const k=classify(row[mc]);const a=num(row[ac]);if(k&&a!=null){s[k]=(s[k]||0)+a;n++}}
+      if(n>=2){Object.keys(s).forEach(k=>out[k]=r2(s[k]));how.push(`summed ${n} transactions`);break}}
+  }
+  if(!Object.keys(out).length){
+    for(const row of rows){for(let j=0;j<row.length;j++){
+      const k=classify(row[j]);const tl=/net sales|total sales|gross sales|grand total|total collection|total payments?/i.test(String(row[j]));
+      if(!k&&!tl)continue;const nums=row.slice(j+1).map(num).filter(x=>x!=null);if(!nums.length)continue;
+      const v=nums[nums.length-1];if(k&&out[k]==null)out[k]=r2(v);if(tl&&out.total==null)out.total=r2(v);break}}
+    if(Object.keys(out).length)how.push('read summary lines');
+  }
+  return{vals:out,how:how.join('; ')};
+}
+function toYmd(v,dmy){
+  const mk=(y,m,d)=>{y=+y;m=+m;d=+d;if(y<100)y+=2000;if(m<1||m>12||d<1||d>31)return null;return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
+  if(v instanceof Date&&!isNaN(v))return ymd(new Date(v.getTime()+60000));
+  if(typeof v==='number'&&v>30000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return mk(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
+  const s=String(v||'').trim();if(!s)return null;
+  let m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return mk(m[1],m[2],m[3]);
+  m=s.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/);if(m)return dmy?mk(m[3],m[2],m[1]):mk(m[3],m[1],m[2]);
+  const t=Date.parse(s.replace(/(\d)(st|nd|rd|th)/,'$1'));if(!isNaN(t))return ymd(new Date(t));
+  return null;
+}
+
+/* ---------- routing / render ---------- */
+const OWNERV={overview:'📋 Overview',day:'🏠 Day breakdown',history:'📊 Monthly detail',pos:'🧾 Z Reading',import:'🏦 Import statements',staff:'👥 Staff accounts',settings:'⚙️ Settings'};
+function view(){const v=location.hash.slice(1);if(ROLE==='owner')return OWNERV[v]?v:'overview';if(ROLE==='staff')return'entry';return'login'}
+let pending=false;
+function busy(){const a=document.activeElement;return a&&main.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
+function chrome(){
+  const nav=$('#nav'),who=$('#who');
+  if(ROLE==='owner'){
+    nav.innerHTML=`<p>Overview</p><a href="#overview">${OWNERV.overview}</a><a href="#day">${OWNERV.day}</a><a href="#history">${OWNERV.history}</a><p>Finance</p><a href="#pos">${OWNERV.pos}</a><a href="#import">${OWNERV.import}</a><p>Admin</p><a href="#staff">${OWNERV.staff}</a><a href="#settings">${OWNERV.settings}</a>`;
+  }else if(ROLE==='staff')nav.innerHTML=`<p>Daily</p><a href="#entry">🧾 End-of-day entry</a>`;
+  else nav.innerHTML='';
+  const nm=ROLE==='owner'?'Owner':SESS?.name||'';
+  who.style.display=ROLE?'flex':'none';
+  who.innerHTML=ROLE?`<i>${h(nm.slice(0,2).toUpperCase())}</i><div><b>${h(nm)}</b><small>${ROLE==='owner'?'Owner access':'Staff access'}</small></div>`:'';
+  $('#out').style.display=ROLE?'block':'none';
+  $('#dbar').style.visibility=ROLE?'visible':'hidden';
+  const v=view();document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));
+}
+function render(force){
+  if(!force&&busy()){pending=true;return}
+  pending=false;chrome();
+  const v=view();$('#date').value=cur;
+  main.innerHTML=({overview:vOverview,login:vLogin,entry:vEntry,day:vDay,history:vHistory,pos:vPos,import:vImport,staff:vStaff,settings:vSettings})[v]();
+  if(v==='entry')updEntry();if(v==='pos')updPos();if(v==='import')renderImp();
+  if(v==='login')setTimeout(()=>$('#lpw,#lname')&&(($('#lname')||$('#lpw')).focus()),0);
+}
+main.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
+
+/* ---------- Login ---------- */
+function vLogin(){
+  const box=inner=>`<div class="card login"><h2>Oh Hey There</h2><p class="mut">Daily cash-up · please sign in</p>${loginErr?`<p class="miss">${h(loginErr)}</p>`:''}${inner}</div>`;
+  if(!SB)return box(`<p class="miss">This copy isn’t connected to Supabase yet. Paste the Project URL and anon key at the top of index.html.</p>`);
+  return box(`<form data-cmd="login"><div><label for="lname">Username</label><input id="lname" autocomplete="username" autocapitalize="none" required value="${h(lastName)}"></div><div><label for="lpw">Password</label><input id="lpw" type="password" autocomplete="current-password" required></div><button class="pri">Sign in</button></form>`);
+}
+const TABLES=['entries','days','verify','config'];
+async function reloadT(t){
+  if(!SB||!ROLE)return;
+  if(t==='profiles'){const {data}=await SB.from('profiles').select('id,username,name,role,active');const o={};for(const p of data||[])o[p.id]={name:p.name,username:p.username,role:p.role,active:p.active};STAFF=o;render();return}
+  if((t==='days'||t==='verify')&&ROLE!=='owner')return;
+  const {data,error}=await SB.from(t).select(t==='entries'?'id,data,staff_id':'id,data');
+  if(error){note('Couldn’t load '+t+': '+error.message);return}
+  const o={};for(const r of data||[])o[r.id]=t==='entries'?{...r.data,staffId:r.staff_id}:r.data;
+  if(t==='entries')ENT=o;else if(t==='days')DAYS=o;else if(t==='verify')VER=o;
+  else if(t==='config'){const c=o.main||{};CFG={...DEF,...c};CFG.fee={...DEF.fee,...(c.fee||{})}}
+  render();
+}
+const rq={};const reloadSoon=t=>{clearTimeout(rq[t]);rq[t]=setTimeout(()=>reloadT(t),300)};
+function startData(){
+  if(subbed)return;subbed=true;
+  for(const t of [...TABLES,'profiles'])reloadT(t);
+  SB.channel('cashup').on('postgres_changes',{event:'*',schema:'public'},p=>reloadSoon(p.table)).subscribe();
+}
+function signIn(role,sess){SHIFT=shiftOf();ROLE=role;SESS=sess;loginErr='';last=Date.now();location.hash=role==='owner'?'overview':'entry';startData();render(true)}
+function signOut(msg){if(SB){SB.removeAllChannels();SB.auth.signOut().catch(()=>{})}subbed=false;DAYS={};VER={};ENT={};STAFF=null;ROLE=null;SESS=null;loginErr=msg||'';asStaff=false;setOwnerPw=false;for(const k in draft)delete draft[k];for(const k in posDraft)delete posDraft[k];imp=null;history.replaceState(null,'',location.pathname+location.search);render(true)}
+$('#out').onclick=()=>signOut();
+let last=Date.now();
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{last=Date.now()},{capture:true,passive:true}));
+setInterval(()=>{if(ROLE&&Date.now()-last>IDLE)signOut('Signed out after 15 minutes without activity.')},30000);
+
+/* ---------- Staff entry ---------- */
+let SHIFT=shiftOf();
+const entryId=()=>`${cur}--${SHIFT}`;
+function getDraft(){
+  const key=entryId(),saved=ENT[key];
+  if(!draft[key]||(!draft[key].dirty&&saved&&draft[key].savedAt!==saved.at)){
+    const c=saved?.count;const amLeave=SHIFT==='PM'?ENT[`${cur}--AM`]?.count?.floatIn:null;
+    draft[key]={sales:{...(saved?.sales||{})},d:{...(c?.d||{})},coins:c?.coins??'',floatIn:c?.floatIn??(amLeave??(+CFG.float||0)),payouts:c?.payouts??'',payNote:c?.payNote||'',leave:c?.leave??(+CFG.float||0),note:saved?.note||'',savedAt:saved?.at,dirty:false};
+  }
+  return draft[key];
+}
+const repLabel=()=>`${String(CFG.label||'OHT Report').replace(/\s*(am|pm)\s*$/i,'')} ${SHIFT.toLowerCase()}`;
+function countTotals(D){const bills=DEN.reduce((s,dn)=>s+dn*(+D.d[dn]||0),0);const total=r2(bills+(num(D.coins)||0));return{total,cashout:r2(total-(num(D.leave)||0))}}
+function reportText(D){
+  const T=countTotals(D);const L=[repLabel()];
+  for(const dn of DEN){const a=dn*(+D.d[dn]||0);if(a||[1000,500,100,50].includes(dn))L.push(`${dn}:${a||' x'}`)}
+  L.push(`c: ${num(D.coins)||' x'}`);
+  if(num(D.payouts))L.push(`PAID OUT: ${num(D.payouts).toLocaleString('en-PH')}${D.payNote?' ('+D.payNote+')':''}`);
+  L.push(`TOTAL: ${T.total.toLocaleString('en-PH')}`);if(SHIFT==='PM')L.push(`TOTAL CASHOUT: ${T.cashout.toLocaleString('en-PH')}`);
+  return L.join('\n');
+}
+function entryCard(k){
+  const e=ENT[`${cur}--${k}`];
+  if(!e)return `<div class="card"><h3>${k} shift</h3><p class="mut">Not entered yet.</p></div>`;
+  const c=e.count,mine=e.staffId===SESS?.id;
+  return `<div class="card"><h3>${k} shift · ${h(sname(e.staffId,e.staffName))}${mine?' (you)':''}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}${mine?'':' · view only'}</p>
+  <div class="lines">${CH.map(ch=>`<div><span>${h(ch.n)}</span><span class="n">${h(peso(num(e.sales?.[ch.k])))}</span></div>`).join('')}
+  <div><span>Total sales (POS)</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
+  ${c?`<p class="sm" style="margin:10px 0 0">Drawer counted <b>${h(peso(c.total))}</b>${k==='PM'&&c.cashout!=null?` · cashout <b>${h(peso(c.cashout))}</b>`:''}</p>`:''}
+  ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details></div>`;
+}
+function vEntry(){
+  const D=getDraft(),saved=ENT[entryId()];
+  const other=saved&&saved.staffId!==SESS.id;
+  const head=`<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>Hi ${h(SESS.name)}, which shift are you closing?</h2>
+  <div class="row" role="group" aria-label="Shift" style="margin-bottom:12px">${SH.map(k=>{const e=ENT[`${cur}--${k}`];return `<button class="toggle" data-cmd="shift" data-s="${k}" aria-pressed="${SHIFT===k}">${k} shift${e?(e.staffId===SESS.id?' ✓':' 🔒'):''}</button>`}).join('')}</div></section>`;
+  const both=`<div class="sec"><h2>Today’s entries</h2><p class="help">Both shifts can see each other’s entries. Only the person who saved an entry can change it.</p><div class="grid" style="margin-top:8px">${SH.map(entryCard).join('')}</div></div>`;
+  if(other)return head+`<p class="miss">🔒 The ${SHIFT} shift was entered by ${h(sname(saved.staffId,saved.staffName))} at ${h(tm(saved.at))}. Only ${h(sname(saved.staffId,saved.staffName))} can change it. If it was saved under the wrong shift, ask the owner to delete it.</p>`+both;
+  return head+`<section class="verdict" style="padding-top:0">
+  <p class="help">${SHIFT==='PM'?'You are closing the day. Enter the <b>whole day</b> sales from the POS, count the drawer and work out the cashout. These are the final figures the owner checks.':'Enter the POS sales so far and count the drawer. This is a reference check for the owner — no cashout at AM.'}</p>
+  </section>
+  <div class="grid" style="margin-top:0">
+  <div class="card"><h3>1 · ${SHIFT==='PM'?'Whole-day sales at closing':'AM sales so far'}</h3><div class="f2">
+    ${CH.map(ch=>`<div><label for="s_${ch.k}">${ch.k==='cash'?`Cash (including ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`:h(ch.n)}</label><input id="s_${ch.k}" inputmode="decimal" data-sf="${ch.k}" value="${h(D.sales[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
+    <div><label for="s_pos">${SHIFT==='PM'?'Whole-day':'AM'} total sales (POS)</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
+    <p id="sSum" class="sm"></p></div>
+  <div class="card"><h3>2 · Cash count at end of ${SHIFT}</h3>
+    <div class="den">${DEN.map(dn=>`<b>₱${dn}</b><input inputmode="numeric" data-den="${dn}" value="${h(D.d[dn]??'')}" placeholder="pcs" aria-label="Number of ₱${dn} bills"><span class="n" id="a${dn}"></span>`).join('')}
+    <b>Coins</b><input inputmode="decimal" data-cf="coins" value="${h(D.coins)}" placeholder="amount" aria-label="Coins total"><span class="n" id="acoins"></span></div>
+    <div class="f2" style="margin-top:14px">
+      <div><label for="cfF">Opening float (start of day)</label><input id="cfF" inputmode="decimal" data-cf="floatIn" value="${h(D.floatIn)}"></div>
+      ${SHIFT==='PM'?`<div><label for="cfL">Leave for tomorrow</label><input id="cfL" inputmode="decimal" data-cf="leave" value="${h(D.leave)}"></div>`:''}
+      <div><label for="cfP">Cash paid out ${SHIFT==='PM'?'today (whole day)':'so far'}</label><input id="cfP" inputmode="decimal" data-cf="payouts" value="${h(D.payouts)}" placeholder="0"></div>
+      <div><label for="cfN">Paid out for</label><input id="cfN" data-cf="payNote" value="${h(D.payNote)}" placeholder="e.g. ice, milk"></div></div>
+    <div class="lines" style="margin-top:14px"><div><span>Total counted</span><b class="n" id="cTot"></b></div><div><span>Cash sales by count</span><span class="n" id="cSales"></span></div>${SHIFT==='PM'?'<div><span>Total cashout</span><b class="n" id="cOut"></b></div>':''}</div>
+    <p id="cChk" class="sm"></p>
+    <details style="margin-top:8px"><summary>Paste a written report instead</summary>
+      <textarea id="paste" rows="7" placeholder="1000:9000&#10;500:2500&#10;100: x&#10;50:50&#10;c: 99" style="margin-top:8px"></textarea>
+      <button data-cmd="paste" style="margin-top:8px">Fill the count from text</button><p id="pasteMsg" class="sm"></p></details></div>
+  <div class="card"><h3>3 · Check and save</h3><pre class="rep" id="rep"></pre>
+    <div class="row"><button data-cmd="copy">Copy report</button><span id="copyMsg" class="sm mut"></span></div>
+    <label for="cfNote" style="margin-top:14px">Note for the owner (optional)</label><input id="cfNote" data-cf="note" value="${h(D.note)}">
+    <div class="row" style="margin-top:16px"><button class="pri" data-cmd="saveEntry">Save ${SHIFT} entry</button><span id="saveMsg" class="sm mut">${saved?'Saved '+h(tm(saved.at)):'Not saved yet'}</span></div></div>
+  </div>`+both;
+}
+function updEntry(){
+  if(!$('#rep'))return;const D=getDraft();
+  for(const dn of DEN){const a=dn*(+D.d[dn]||0);$('#a'+dn).textContent=a?peso(a):''}
+  $('#acoins').textContent=num(D.coins)?peso(num(D.coins)):'';
+  const T=countTotals(D);$('#cTot').textContent=peso(T.total);const co=$('#cOut');if(co){co.textContent=peso(T.cashout);co.className='n'+(T.cashout<0?' bad':'')}
+  const cs=r2(T.total-(num(D.floatIn)||0)+(num(D.payouts)||0));$('#cSales').textContent=peso(cs);
+  const ec=num(D.sales.cash)==null?null:r2(num(D.sales.cash)-(num(D.floatIn)||0));
+  $('#cChk').innerHTML=ec==null?'':Math.abs(cs-ec)<=tol()?`<span class="ok">✓ Matches the cash you typed.</span>`:`<span class="warn">The drawer count doesn’t match the cash you typed (${h(sgn(r2(cs-ec)))}). Please recount or check.</span>`;
+  const s=CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0),t=num(D.sales.pos);
+  $('#sSum').innerHTML=t!=null&&Math.abs(t-s)>tol()?`<span class="warn">The payment modes add up to ${h(peso(s))}, not ${h(peso(t))}.</span>`:`<span class="mut">Payment modes add up to ${h(peso(s))}.</span>`;
+  $('#rep').textContent=reportText(D);
+}
+
+/* ---------- Owner: POS (Z reading screenshots) ---------- */
+const zdraft={};
+const zd=()=>zdraft[cur]||={files:[null,null],urls:[null,null]};
+function getPos(){let P=posDraft[cur];const sp=DAYS[cur]?.pos;if(!P||(!P._dirty&&sp&&P._at!==sp.at))P=posDraft[cur]={...(sp||{}),_at:sp?.at};return P}
+function vPos(){
+  const sp=DAYS[cur]?.pos||{},Z=zd(),imgs=sp.images||[],P=getPos();
+  const slot=i=>{const src=Z.urls[i]||(imgs[i]?signed(imgs[i].id):'');
+    return `<div class="zs"><label for="zi${i}">Z Reading · screenshot ${i+1}</label>
+    <label class="zdrop" for="zi${i}">${src?`<img src="${h(src)}" alt="Z reading screenshot ${i+1}">`:'<span>📷 Tap to add screenshot</span>'}</label>
+    <input type="file" id="zi${i}" data-zi="${i}" accept="image/*" class="vh">
+    ${Z.files[i]?`<div class="row" style="margin-top:6px"><span class="sm warn">New — not saved yet</span><button data-cmd="zClear" data-i="${i}">Remove</button></div>`
+      :imgs[i]?`<div class="row" style="margin-top:6px"><span class="sm mut">Saved</span><button data-cmd="zDel" data-i="${i}">🗑 Delete screenshot</button></div>`:''}</div>`};
+  return `<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>Z Reading</h2><p class="help">Add the screenshots for the record and type the totals from the Z Reading. Day breakdown then compares them with what staff entered. Only you can see this page.</p></section>
+  <div class="grid" style="margin-top:0">
+    <div class="card"><h3>1 · Screenshots</h3><div class="zgrid">${slot(0)}${slot(1)}</div></div>
+    <div class="card"><h3>2 · Totals from the Z Reading</h3><div class="f2">
+      ${CH.map(ch=>`<div><label for="p_${ch.k}">${h(ch.n)}</label><input id="p_${ch.k}" inputmode="decimal" data-pd="${ch.k}" value="${h(P[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
+      <div><label for="p_total">Total sales</label><input id="p_total" inputmode="decimal" data-pd="total" value="${h(P.total??'')}" placeholder="0.00"></div></div>
+      <p id="posSum" class="sm"></p>
+      <div class="row" style="margin-top:12px"><button class="pri" data-cmd="saveZ">Save Z Reading</button><span id="zMsg" class="sm mut">${sp.at?'Saved '+h(tm(sp.at))+' · <a href="#day">See the breakdown</a>':''}</span></div></div>
+  </div>`;
+}
+function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
+
+/* ---------- Owner: Day ---------- */
+function vDay(){
+  const C=calc(cur);
+  let head;
+  if(!C.has)head='Nothing recorded for this day yet';
+  else if(C.issues)head=`${C.issues} thing${C.issues>1?'s':''} don’t match`;
+  else if(!C.pm.e)head='Waiting for the PM closing entry';
+  else if(!C.hasPos)head='PM closing is in · waiting for your Z Reading';
+  else if(C.pending)head=`PM closing matches the Z Reading · waiting on ${C.pending} statement${C.pending>1?'s':''}`;
+  else head='Everything matches the Z Reading';
+  const banners=[];
+  for(const sh of C.shifts){
+    if(!sh.e){if(C.has)banners.push(`${sh.k} shift: nothing entered yet`)}
+    else if(sh.missing.length)banners.push(`${sh.k} shift · ${sname(sh.e.staffId,sh.e.staffName)} didn’t enter: ${sh.missing.join(', ')}`);
+  }
+  if(C.amCashOff)banners.push(`AM shift · drawer count is ${sgn(C.am.cashChk)} vs the cash sales AM entered (for reference)`);
+  const pc=v=>`<td class="n">${h(peso(v))}</td>`;
+  const rows=C.rows.map(r=>`<tr><td><b>${h(r.n)}</b>${r.s?` <span class="mut sm">${h(r.s)}</span>`:''}</td>
+    <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
+    <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}</td>
+    <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
+    <td>${chip(r.st,r.diff)}</td></tr>`).join('');
+  const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
+  const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
+    if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p></div>`;
+    return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(sname(e.staffId,e.staffName))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>
+    ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
+    ${c?`<div class="lines"><div><span>Counted in drawer</span><b class="n">${h(peso(c.total))}</b></div>
+      <div><span>Less opening float</span><span class="n">−${h(peso(+c.floatIn||0))}</span></div>
+      <div><span>Plus cash paid out${c.payNote?' ('+h(c.payNote)+')':''}</span><span class="n">+${h(peso(+c.payouts||0))}</span></div>
+      <div><span>Cash sales by count</span><span class="n">${h(peso(sh.cs))}</span></div></div>
+      ${sh.cashChk!=null?(Math.abs(sh.cashChk)<=tol()?`<p class="sm ok">✓ Matches the cash sales they entered</p>`:`<p class="sm bad">Count is ${h(sgn(sh.cashChk))} vs the cash they typed (${h(peso(sh.ceRaw))} − ${h(peso(sh.fl))} starting cash)</p>`):''}
+      ${sh.k==='PM'?`<p class="mut sm" style="margin:12px 0 0">Cashout (left ${h(peso(+c.leave||0))} in drawer)</p><div class="big">${h(peso(sh.cashout))}</div>
+      <div class="row" style="margin:12px 0"><button data-col="${sh.k}" aria-pressed="${!!v.collected}" class="toggle">${v.collected?'✓ Collected':'Mark as collected'}</button>${v.collectedAt?`<span class="sm mut">${h(tm(v.collectedAt))}</span>`:''}</div>
+      <label for="oc_${sh.k}">Your own count</label><div class="row"><input id="oc_${sh.k}" data-oc="${sh.k}" inputmode="decimal" style="max-width:170px" value="${v.ownerCount??''}" placeholder="0.00">${chip(sh.ownSt,sh.own)}</div>`:'<p class="sm mut" style="margin-top:10px">For reference only — the PM closing is the day\u2019s baseline and the only cashout.</p>'}`
+      :`<p class="mut">No cash count.</p>`}
+    ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details>
+    <button data-cmd="delEntry" data-k="${sh.k}" style="margin-top:12px">🗑 Delete ${sh.k} entry</button></div>`};
+  return `<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>${head}</h2>
+  <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
+  ${banners.map(b=>`<p class="miss">${h(b)}</p>`).join('')}
+  <div class="tcard scroll"><table class="rec stack"><thead><tr><th>Payment mode</th><th class="n">POS says (Z Reading)</th><th class="n">AM typed (reference)</th><th class="n">PM typed</th><th>Did PM type it right?</th><th class="n">Should receive</th><th class="n">Actually received</th><th>Is the money there?</th></tr></thead><tbody>${rows}
+  <tr class="tot"><td>Total sales</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
+  <p class="help"><b>Did PM type it right?</b> compares what the PM cashier typed with your Z Reading — a mismatch is usually a typing mistake. <b>Is the money there?</b> compares the money actually in the drawer or account with what the POS says — a mismatch here means money is short or over. POS figures come from your <a href="#pos">Z Reading</a>. Type bank and app payouts in Actually received and press Tab, or use <a href="#import">imports</a>.</p>
+  <div class="grid">${C.shifts.map(shiftCard).join('')}
+    <div class="card"><h3>Files</h3>${files.length?`<div class="files">${files.map(f=>`<a href="${h(signed(f.id)||'#')}" target="_blank" rel="noopener">${h(f.name)}</a><span class="sm mut">${h(f.kind)} · ${h(tm(f.at))}</span>`).join('')}</div>`:'<p class="mut">No files uploaded.</p>'}</div>
+  </div>`;
+}
+
+/* ---------- Owner: Import ---------- */
+const CHN=k=>CH.find(c=>c.k===k)?.n||k;
+async function startImport(file){
+  const ch=imp?.ch||'gcash';imp={ch,file,name:file.name,rows:null,hdr:0,dc:-1,ac:-1,fc:-1,ft:'',pos:true,dmy:false,skip:{},err:''};
+  if(!isSheet(file)){imp.err='Only CSV or Excel statements can be read. For a PDF, type the day’s total on Day status.';renderImp();return}
+  try{const {rows}=await readRows(file);imp.rows=rows;
+    let hi=rows.findIndex((r,i)=>i<40&&r.some(x=>/date/i.test(String(x)))&&r.filter(x=>String(x).trim()).length>=2);
+    if(hi<0)hi=Math.max(0,rows.findIndex(r=>r.filter(x=>String(x).trim()).length>=3));
+    imp.hdr=hi;guessCols();
+  }catch(e){imp.err='Could not read this file: '+(e.message||e)}
+  renderImp();
+}
+function guessCols(){const H=(imp.rows?.[+imp.hdr]||[]).map(x=>String(x).toLowerCase());const f=re=>H.findIndex(x=>re.test(x));imp.dc=f(/date|time|posted/);let a=f(/credit|cash ?in|received|deposit|money in/);if(a<0)a=f(/net/);if(a<0)a=f(/amount|total/);imp.ac=a}
+function groups(){
+  if(!imp?.rows||imp.dc<0||imp.ac<0)return[];const G={};
+  for(const r of imp.rows.slice(+imp.hdr+1)){
+    const d=toYmd(r[imp.dc],imp.dmy);const a=num(r[imp.ac]);if(!d||a==null)continue;
+    if(imp.pos&&a<=0)continue;
+    if(imp.fc>=0&&imp.ft&&!String(r[imp.fc]).toLowerCase().includes(imp.ft.toLowerCase()))continue;
+    (G[d]||={date:d,total:0,count:0});G[d].total=r2(G[d].total+a);G[d].count++;
+  }
+  return Object.values(G).sort((a,b)=>a.date<b.date?-1:1);
+}
+function vImport(){return `<section class="verdict"><h2>Import statements</h2><p class="help">Upload a GCash, Grab, FoodPanda, Grab Terminal or UnionBank statement (CSV or Excel). Money received is added up per date and fills “Received” for each day. One file can cover many days.</p></section><div id="imp"></div>`}
+function renderImp(){
+  const box=$('#imp');if(!box)return;const s=imp||{ch:'gcash'};const H=(s.rows?.[+s.hdr]||[]);
+  const opt=sel=>`<option value="-1">—</option>`+H.map((x,i)=>`<option value="${i}" ${+sel===i?'selected':''}>${h(String(x).trim()||'Column '+(i+1))}</option>`).join('');
+  const g=s.rows?groups():[];
+  box.innerHTML=`<div class="box f2" style="max-width:820px">
+    <div><label for="impCh">Statement from</label><select id="impCh" data-imp="ch">${CH.filter(c=>c.k!=='cash').map(c=>`<option value="${c.k}" ${s.ch===c.k?'selected':''}>${h(c.n)}${c.s?' ('+h(c.s)+')':''}</option>`).join('')}</select></div>
+    <div style="grid-column:span 2"><label for="impFile">File</label><input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt"></div></div>
+    ${s.name?`<p class="sm mut">${h(s.name)}</p>`:''}${s.err?`<p class="bad">${h(s.err)}</p>`:''}
+    ${s.rows?`<div class="box f2" style="margin-top:16px">
+      <div><label for="iH">Header row</label><input id="iH" inputmode="numeric" data-imp="hdr" value="${h(s.hdr)}"></div>
+      <div><label for="iD">Date column</label><select id="iD" data-imp="dc">${opt(s.dc)}</select></div>
+      <div><label for="iA">Amount received column</label><select id="iA" data-imp="ac">${opt(s.ac)}</select></div>
+      <div><label for="iF">Only rows where column…</label><select id="iF" data-imp="fc">${opt(s.fc)}</select></div>
+      <div><label for="iT">…contains</label><input id="iT" data-imp="ft" value="${h(s.ft)}" placeholder="e.g. Received"></div>
+      <div><label><input type="checkbox" data-imp="pos" ${s.pos?'checked':''} style="width:auto;min-height:0"> Positive amounts only</label><label><input type="checkbox" data-imp="dmy" ${s.dmy?'checked':''} style="width:auto;min-height:0"> Dates are day/month</label></div></div>
+      <div class="sec"><h2>${g.length?`${g.length} day${g.length>1?'s':''} found`:'No dated amounts found yet'}</h2>
+      ${g.length?`<div class="tcard scroll"><table class="stack"><thead><tr><th>Use</th><th>Date</th><th class="n">Lines</th><th class="n">Received in file</th><th class="n">Recorded now</th><th class="n">POS ${h(CHN(s.ch))}</th></tr></thead><tbody>
+      ${g.map(x=>{const d=DAYS[x.date]||{};const now=d.actual?.[s.ch]?.amt;return `<tr><td><input type="checkbox" data-impdate="${x.date}" ${s.skip[x.date]?'':'checked'} style="width:auto;min-height:0" aria-label="Use ${x.date}"></td><td>${h(nice(x.date))}</td><td class="n">${x.count}</td><td class="n"><b>${h(peso(x.total))}</b></td><td class="n">${h(peso(now))}</td><td class="n">${h(peso(num(d.pos?.[s.ch])))}</td></tr>`}).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:14px"><button class="pri" data-cmd="impApply">Apply to checked days</button><span id="impMsg" class="sm"></span></div>`
+      :`<p class="help">Pick the date and amount columns above. First rows of the file:</p><div class="tcard scroll"><table><tbody>${s.rows.slice(+s.hdr,+s.hdr+6).map(r=>`<tr>${r.slice(0,8).map(x=>`<td class="sm">${h(x instanceof Date?x.toLocaleString():x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+      <p class="help">If GCash or Grab amounts here are after fees, set those fee percentages in <a href="#settings">Settings</a>.</p></div>`:''}`;
+}
+
+/* ---------- Owner: Overview ---------- */
+function dayStatus(C){
+  if(!C.has)return{cls:'wait',t:'No data',kind:'none'};
+  if(!C.pm.e)return{cls:'bad',t:'No PM entry',kind:'pending'};
+  if(!C.hasPos)return{cls:'wait',t:'Waiting for Z Reading',kind:'pending'};
+  const off=C.rows.filter(r=>bad(r.st));
+  if(off.length){const net=r2(off.reduce((a,r)=>a+r.diff,0));return net<0?{cls:'bad',t:`Short ${sgn(net)}`,kind:'short',amt:net}:{cls:'warn',t:`Over ${sgn(net)}`,kind:'over',amt:net}}
+  if(C.staffIssues)return{cls:'warn',t:'Typing mismatch',kind:'typing'};
+  if(C.pending)return{cls:'ok',t:'✓ Matched · statements pending',kind:'ok'};
+  return{cls:'ok',t:'✓ Matched',kind:'ok'};
+}
+function vOverview(){
+  const m=month||cur.slice(0,7);const [y,mo]=m.split('-').map(Number);const lastD=new Date(y,mo,0).getDate();
+  const end=m===today().slice(0,7)?+today().slice(8):m>today().slice(0,7)?0:lastD;
+  const ds=[];for(let i=end;i>=1;i--)ds.push(`${m}-${String(i).padStart(2,'0')}`);
+  let ok=0,shortN=0,shortAmt=0,overN=0,unc=0,uncAmt=0,unv=0,cntBad=0;
+  const rows=ds.map(d=>{const C=calc(d),st=dayStatus(C),pm=C.pm,am=C.am;
+    if(st.kind==='ok')ok++;if(st.kind==='short'){shortN++;shortAmt+=st.amt}if(st.kind==='over')overN++;
+    if(pm.cashout!=null&&!pm.v.collected){unc++;uncAmt+=pm.cashout}
+    if(pm.cashout!=null&&pm.oc==null)unv++;if(bad(pm.ownSt))cntBad++;
+    const who=sh=>sh.e?h(sname(sh.e.staffId,sh.e.staffName)):'<span class="bad">—</span>';
+    const col=pm.cashout==null?'<span class="mut">—</span>':pm.v.collected?'<span class="chip ok">✓ Collected</span>':'<span class="chip warn">Not yet</span>';
+    const mine=pm.cashout==null?'<span class="mut">—</span>':pm.oc==null?'<span class="chip wait">Not counted</span>':chip(pm.ownSt,pm.own);
+    return `<tr class="click" data-go="${d}" tabindex="0"><td><b>${h(pY(d).toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'}))}</b></td>
+      <td><span class="chip ${st.cls}">${h(st.t)}</span></td><td>${who(am)}</td><td>${who(pm)}</td>
+      <td class="n">${h(peso(pm.cashout))}</td><td>${col}</td><td>${mine}</td><td class="n mut" aria-hidden="true">›</td></tr>`}).join('');
+  return `<section class="verdict"><div class="row" style="justify-content:space-between"><h2>${h(pY(m+'-01').toLocaleDateString('en-PH',{month:'long',year:'numeric'}))} overview</h2><input type="month" id="mon" value="${m}" style="max-width:200px" aria-label="Month"></div>
+    <div class="figs" style="margin-top:12px"><div><b>${ok}</b><span>Days matched</span></div><div><b class="${shortN?'bad':''}">${shortN}${shortN?` · ${h(peso(r2(shortAmt)))}`:''}</b><span>Days short</span></div><div><b class="${overN?'warn':''}">${overN}</b><span>Days over</span></div>
+    <div><b class="${unc?'warn':''}">${unc}${unc?` · ${h(peso(r2(uncAmt)))}`:''}</b><span>Cashouts not collected</span></div><div><b class="${cntBad?'bad':''}">${cntBad}</b><span>Your count doesn’t match</span></div><div><b>${unv}</b><span>Cashouts not yet counted</span></div></div></section>
+  <div class="tcard scroll"><table class="hist stack"><thead><tr><th>Day</th><th>Status</th><th>AM cashier</th><th>PM cashier</th><th class="n">Cashout</th><th>Collected?</th><th>Your count</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mut">No days yet this month.</td></tr>'}</tbody></table></div>
+  <p class="help">Status compares the money actually in the drawer and accounts with your Z Reading. Tap any day to see its breakdown.</p>`;
+}
+
+/* ---------- Owner: History ---------- */
+function vHistory(){
+  const m=month||cur.slice(0,7);const [y,mo]=m.split('-').map(Number);const lastD=new Date(y,mo,0).getDate();
+  const end=m===today().slice(0,7)?+today().slice(8):lastD;
+  const ds=[];for(let i=end;i>=1;i--)ds.push(`${m}-${String(i).padStart(2,'0')}`);
+  let pos=0,got=0,unc=0,uncN=0,unv=0,badN=0,miss=0;
+  const rows=ds.map(d=>{const C=calc(d);
+    if(C.has){pos+=C.posT??C.posSum;got+=C.got;if(C.issues)badN++}
+    miss+=C.missingShifts.length;
+    for(const sh of C.shifts){if(sh.cashout!=null&&!sh.v.collected){unc+=sh.cashout;uncN++}if(sh.cashout!=null&&sh.oc==null)unv++}
+    const sc=sh=>!sh.e?'<td><span class="bad">—</span></td>':`<td>${h(sname(sh.e.staffId,sh.e.staffName))}${sh.missing.length?`<div class="sm bad">Missing ${h(sh.missing.length)}</div>`:''}</td>`;
+    const cell=r=>r.st==='none'?'<td class="mut">—</td>':`<td class="n ${CLS[r.st]}">${r.st==='ok'?'✓':r.st==='wait'?'…':r.st==='nopos'?'?':h(sgn(r.diff))}</td>`;
+    const sv=!C.pm.e?'<span class="bad">No PM entry</span>':!C.hasPos?'<span class="mut">No Z</span>':C.staffIssues?`<span class="bad">${C.staffIssues} off</span>`:'<span class="ok">✓</span>';
+    const ownBad=C.shifts.filter(sh=>bad(sh.ownSt)).length,ownOk=C.shifts.filter(sh=>sh.ownSt==='ok').length;
+    return `<tr class="click" data-go="${d}"><td><b>${h(pY(d).toLocaleDateString('en-PH',{weekday:'short',day:'numeric'}))}</b></td>${C.shifts.map(sc).join('')}<td class="n">${C.hasPos?h(peso(C.posT??C.posSum)):'—'}</td><td>${sv}</td>${C.rows.map(cell).join('')}
+    <td class="n">${h(peso(C.cashout))}</td><td>${C.cashoutN?(C.collectedN?'<span class="ok">✓ Yes</span>':'<span class="warn">Not yet</span>'):''}</td><td>${!C.cashoutN?'':ownBad?`<span class="chip bad">${ownBad} off</span>`:ownOk===C.cashoutN?'<span class="chip ok">✓ Match</span>':`<span class="chip wait">${ownOk}/${C.cashoutN}</span>`}</td></tr>`}).join('');
+  return `<section class="verdict"><div class="row" style="justify-content:space-between"><h2>${h(pY(m+'-01').toLocaleDateString('en-PH',{month:'long',year:'numeric'}))}</h2><input type="month" id="mon" value="${m}" style="max-width:200px" aria-label="Month"></div>
+    <div class="figs" style="margin-top:12px"><div><b>${h(peso(r2(pos)))}</b><span>Z Reading sales</span></div><div><b class="${miss?'bad':''}">${miss}</b><span>Missing shift entries</span></div><div><b>${h(peso(r2(got)))}</b><span>Received</span></div>
+    <div><b class="${uncN?'warn':''}">${h(peso(r2(unc)))}</b><span>${uncN} cashout${uncN===1?'':'s'} not collected</span></div><div><b class="${badN?'bad':''}">${badN}</b><span>Days with a mismatch</span></div><div><b>${unv}</b><span>Cashouts without your count</span></div></div></section>
+  <p class="help">Money in: ✓ matches · … waiting for statement · ? no Z Reading · ± short or over. Tap a day to open it.</p>
+  <div class="tcard scroll"><table class="hist stack"><thead><tr><th>Day</th><th>AM</th><th>PM</th><th class="n">Z Reading</th><th>PM vs Z</th>${CH.map(c=>`<th class="n">${h(c.n.replace(' transfer',''))}</th>`).join('')}<th class="n">Cashout</th><th>Collected</th><th>Your count</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- Owner: Staff accounts ---------- */
+function vStaff(){
+  const list=Object.entries(STAFF||{}).filter(([,x])=>x.role==='staff').sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const lastOf=id=>{const es=Object.values(ENT).filter(e=>e.staffId===id).sort((a,b)=>b.at-a.at);return es[0]};
+  return `<section class="verdict"><h2>Staff accounts</h2><p class="help">Staff sign in with the username and password you set here. They only see the end-of-day entry form — never your POS uploads, statements or cashout checks.</p></section>
+  <div class="tcard scroll"><table class="stack"><thead><tr><th>Name</th><th>Status</th><th>Last entry</th><th>New password</th><th></th></tr></thead><tbody>
+  ${list.length?list.map(([id,s])=>{const l=lastOf(id);return `<tr><td><b>${h(s.name)}</b><div class="sm mut">signs in as ${h(s.username)}</div></td><td>${s.active===false?'<span class="chip wait">Disabled</span>':'<span class="chip ok">Active</span>'}</td><td class="sm">${l?h(nice(l.date))+' · saved '+h(tm(l.at)):'<span class="mut">None yet</span>'}</td>
+  <td><div class="row"><input type="password" id="np_${h(id)}" placeholder="New password" autocomplete="new-password" style="max-width:180px"><button data-cmd="resetPw" data-id="${h(id)}">Set</button></div></td>
+  <td><button data-cmd="toggleStaff" data-id="${h(id)}">${s.active===false?'Enable':'Disable'}</button></td></tr>`}).join(''):'<tr><td colspan="5" class="mut">No staff yet.</td></tr>'}
+  </tbody></table></div><p id="stMsg" class="sm"></p>
+  <div class="box sec" style="max-width:620px"><h3 style="color:var(--acc);margin-bottom:10px">Add a staff member</h3>
+  <form data-cmd="addStaff" class="f2"><div><label for="nsN">Username</label><input id="nsN" required autocomplete="off"></div><div><label for="nsP">Password</label><input id="nsP" type="password" required autocomplete="new-password"></div><div style="align-self:end"><button class="pri">Add staff</button></div></form></div>
+  <p class="help sec">Staff open the website on their own phone and sign in with the username and password you set here. Passwords need at least 6 characters.</p>`;
+}
+
+/* ---------- Owner: Settings ---------- */
+function vSettings(){
+  const c=CFG;
+  return `<section class="verdict"><h2>Settings</h2></section>
+  <div class="box f2" style="max-width:820px">
+    <div><label for="sLabel">Cash report heading (am/pm is added)</label><input id="sLabel" value="${h(c.label)}"></div>
+    <div><label for="sFloat">Float left for next day (₱)</label><input id="sFloat" inputmode="decimal" value="${h(c.float)}"></div>
+    <div><label for="sTol">Count as a match within (₱)</label><input id="sTol" inputmode="decimal" value="${h(c.tol)}"></div>
+    ${CH.filter(x=>x.k!=='cash').map(x=>`<div><label for="sF_${x.k}">${h(x.n)} fee / commission %</label><input id="sF_${x.k}" inputmode="decimal" value="${h(c.fee?.[x.k]??0)}"></div>`).join('')}
+  </div>
+  <div class="row" style="margin-top:12px"><button class="pri" data-cmd="saveCfg">Save settings</button><span id="cfgMsg" class="sm mut"></span></div>
+  <div class="box sec" style="max-width:620px"><h3 style="color:var(--acc);margin-bottom:10px">Change owner password</h3>
+  <form data-cmd="chgOwner" class="f2"><div><label for="opN">New password</label><input id="opN" type="password" required autocomplete="new-password"></div><div><label for="opC">Type it again</label><input id="opC" type="password" required autocomplete="new-password"></div><div style="align-self:end"><button class="pri">Change</button></div></form><p id="opMsg" class="sm"></p></div>`;
+}
+
+/* ---------- commands ---------- */
+const CMD={
+  shift(b){SHIFT=b.dataset.s;render(true)},
+  async login(){
+    const raw=$('#lname').value.trim(),pw=$('#lpw').value;lastName=raw;
+    const email=raw.includes('@')?raw:`${raw.toLowerCase().replace(/[^a-z0-9._-]/g,'')}@${LOGIN_DOMAIN}`;
+    const btn=main.querySelector('form button');if(btn)btn.disabled=true;
+    const {data,error}=await SB.auth.signInWithPassword({email,password:pw});
+    if(error){loginErr=/banned/i.test(error.message)?'This account is disabled. Ask the owner.':'Wrong username or password. Passwords are case-sensitive.';render(true);return}
+    const {data:p}=await SB.from('profiles').select('role,name,active').eq('id',data.user.id).single();
+    if(!p||!p.active){await SB.auth.signOut();loginErr='This account is disabled. Ask the owner.';render(true);return}
+    ME=data.user.id;lastName='';
+    signIn(p.role==='owner'?'owner':'staff',{id:data.user.id,name:p.name});
+  },
+  paste(){
+    const D=getDraft();const txt=$('#paste').value;let n=0,tot=null;const warn=[];
+    for(const line of txt.split(/\n/)){
+      const m=line.match(/^\s*(1000|500|200|100|50|20|c|coins?)\s*[:=\-]\s*([\d,.]*)\s*(x)?/i);
+      if(m){const amt=num(m[2])||0;if(/^c/i.test(m[1]))D.coins=amt||'';else{const dn=+m[1];const pcs=amt/dn;if(amt&&pcs!==Math.round(pcs))warn.push(`${dn}:${amt} isn’t a whole number of bills`);D.d[dn]=amt?String(Math.round(pcs)):''}n++;continue}
+      const t=line.match(/^\s*total\s*:\s*([\d,.]+)/i);if(t)tot=num(t[1]);
+    }
+    D.dirty=true;render(true);const T=countTotals(D);const msg=[`Filled ${n} line${n===1?'':'s'}.`,...warn];
+    if(tot!=null&&Math.abs(tot-T.total)>0.009)msg.push(`The written TOTAL (${peso(tot)}) doesn’t equal the lines (${peso(T.total)}).`);
+    const pm=$('#pasteMsg');if(pm){pm.textContent=msg.join(' ');pm.className='sm '+(msg.length>1?'warn':'ok');$('#paste').closest('details').open=true}
+  },
+  async copy(){try{await navigator.clipboard.writeText($('#rep').textContent);$('#copyMsg').textContent='Copied'}catch(e){$('#copyMsg').textContent='Select the text above and copy it'}},
+  async saveEntry(b){
+    const D=getDraft();const T=countTotals(D);b.disabled=true;$('#saveMsg').textContent='Saving…';
+    try{const ex=await DB.doc('entries/'+entryId()).get();if(ex.exists&&ex.data().staffId!==SESS.id){$('#saveMsg').textContent=`Not saved — ${sname(ex.data().staffId,ex.data().staffName)} already entered the ${SHIFT} shift.`;render(true);return}const d={};for(const dn of DEN)d[dn]=+D.d[dn]||0;const at=Date.now();const sales={};for(const k of [...CH.map(c=>c.k),'pos'])sales[k]=num(D.sales[k]);
+      const anyCount=T.total>0;
+      const rec={date:cur,shift:SHIFT,staffId:SESS.id,staffName:SESS.name,sales,count:anyCount?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:SHIFT==='PM'?(num(D.leave)||0):null,total:T.total,cashout:SHIFT==='PM'?T.cashout:null}:null,note:D.note||'',text:reportText(D),at,acct:ME||null};
+      await DB.doc('entries/'+entryId()).set(rec);D.dirty=false;D.savedAt=at;$('#saveMsg').textContent='Saved ✓ '+tm(at);
+    }catch(e){$('#saveMsg').textContent='Not saved — '+(e?.code==='invalid_argument'?'this device’s account can’t save. Ask the owner.':(e?.message||'try again'))}finally{b.disabled=false}
+  },
+  async saveZ(b){
+    const Z=zd(),sp=DAYS[cur]?.pos||{},P=getPos(),m=$('#zMsg');b.disabled=true;
+    try{
+      const images=[...(sp.images||[])];const files={};
+      for(const i of [0,1])if(Z.files[i]){m.textContent=`Saving screenshot ${i+1}…`;const f=await upload(Z.files[i],'Z Reading');if(!f)throw new Error('screenshot upload failed');images[i]={id:f.id,name:f.name};files[f.id]=f}
+      const pos={images:images.filter(Boolean),at:Date.now()};for(const k of [...CH.map(c=>c.k),'total'])pos[k]=num(P[k]);
+      await saveDay(cur,Object.keys(files).length?{pos,files}:{pos});
+      zdraft[cur]={files:[null,null],urls:[null,null]};P._dirty=false;P._at=pos.at;
+      render(true);const mm=$('#zMsg');if(mm){mm.className='sm ok';mm.innerHTML='Saved ✓ · <a href="#day">See the breakdown</a>'}
+    }catch(e){const mm=$('#zMsg');if(mm){mm.className='sm bad';mm.textContent='Couldn’t save: '+(e?.message||'try again')}}
+    finally{const bb=main.querySelector('[data-cmd=saveZ]');if(bb)bb.disabled=false}
+  },
+  async fixPos(b){
+    const P=getPos();b.disabled=true;$('#posSaved').textContent='Saving…';
+    try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
+    catch(e){$('#posSaved').textContent='Not saved'}finally{b.disabled=false}
+  },
+  async impApply(b){
+    const g=groups().filter(x=>!imp.skip[x.date]);if(!g.length)return;b.disabled=true;const msg=$('#impMsg');
+    const f=await upload(imp.file,`${CHN(imp.ch)} statement`);let n=0;
+    for(const x of g){msg.textContent=`Saving ${++n} of ${g.length}…`;
+      try{await saveDay(x.date,{actual:{[imp.ch]:{amt:x.total,src:`${imp.name} (${x.count} line${x.count>1?'s':''})`,at:Date.now()}},...(f?{files:{[f.id]:f}}:{})})}catch(e){msg.textContent='Stopped: '+(e.message||e);b.disabled=false;return}}
+    msg.innerHTML=`<span class="ok">Applied ${g.length} day${g.length>1?'s':''} ✓</span>`;b.disabled=false;
+  },
+  async saveCfg(b){
+    const g=id=>num($('#'+id).value);const c={label:$('#sLabel').value.trim()||DEF.label,float:g('sFloat')??DEF.float,tol:g('sTol')??DEF.tol,fee:Object.fromEntries(CH.filter(x=>x.k!=='cash').map(x=>[x.k,g('sF_'+x.k)||0]))};
+    b.disabled=true;try{await DB.doc('config/main').set(c);$('#cfgMsg').textContent='Saved ✓'}catch(e){$('#cfgMsg').textContent='Could not save.'}finally{b.disabled=false}
+  },
+  async chgOwner(){const m=$('#opMsg');const pw=$('#opN').value;if(pw.length<6){m.className='sm bad';m.textContent='Use at least 6 characters.';return}
+    if(pw!==$('#opC').value){m.className='sm bad';m.textContent='The two passwords don’t match.';return}
+    const {error}=await SB.auth.updateUser({password:pw});if(error){m.className='sm bad';m.textContent=error.message;return}
+    m.className='sm ok';m.textContent='Owner password changed ✓';$('#opC').value=$('#opN').value=''},
+  async addStaff(){
+    const name=$('#nsN').value.trim(),pw=$('#nsP').value;const m=$('#stMsg');if(!name||!pw)return;
+    m.className='sm mut';m.textContent='Adding…';
+    try{const r=await fn('staff-admin',{action:'create',name,password:pw});m.className='sm ok';m.textContent=`Added ${name} ✓ — they sign in as “${r.username}”`;$('#nsN').value=$('#nsP').value='';reloadT('profiles')}
+    catch(e){m.className='sm bad';m.textContent=e.message}
+  },
+  async resetPw(b){const id=b.dataset.id,inp=document.getElementById('np_'+id),pw=inp?.value||'';const m=$('#stMsg');if(pw.length<6){m.className='sm bad';m.textContent='Use at least 6 characters.';return}
+    try{await fn('staff-admin',{action:'reset',id,password:pw});inp.value='';m.className='sm ok';m.textContent=`Password changed for ${STAFF[id].name} ✓`}catch(e){m.className='sm bad';m.textContent=e.message}},
+  async toggleStaff(b){const id=b.dataset.id;try{await fn('staff-admin',{action:'setActive',id,active:STAFF[id].active===false});reloadT('profiles')}catch(e){note(e.message)}},
+};
+
+/* ---------- events ---------- */
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('tr[data-go]')){cur=e.target.dataset.go;location.hash='day';render(true)}});
+main.addEventListener('submit',e=>{e.preventDefault();const f=e.target;CMD[f.dataset.cmd]?.(f)});
+main.addEventListener('click',async e=>{
+  const a=e.target.closest('a[data-cmd]');if(a){e.preventDefault();CMD[a.dataset.cmd]?.(a);return}
+  const tr=e.target.closest('tr[data-go]');if(tr){cur=tr.dataset.go;location.hash='day';render(true);return}
+  const b=e.target.closest('button');if(!b||b.closest('form'))return;
+  if(b.dataset.col){const k=b.dataset.col,v=VER[cur]?.[k]||{};const on=!v.collected;await saveVer(cur,{[k]:{collected:on,collectedAt:on?Date.now():null}}).catch(()=>{});return}
+  if(b.dataset.cmd)CMD[b.dataset.cmd]?.(b);
+});
+main.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.den){const D=getDraft();D.d[t.dataset.den]=t.value.replace(/[^0-9]/g,'');D.dirty=true;updEntry()}
+  else if(t.dataset.cf){const D=getDraft();D[t.dataset.cf]=t.value;D.dirty=true;updEntry()}
+  else if(t.dataset.sf){const D=getDraft();D.sales[t.dataset.sf]=t.value;D.dirty=true;updEntry()}
+  else if(t.dataset.pd){const P=getPos();P[t.dataset.pd]=t.value;P._dirty=true;updPos()}
+});
+main.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.act){await saveDay(cur,{actual:{[t.dataset.act]:{amt:num(t.value),src:'Manual entry',at:Date.now()}}}).catch(()=>{})}
+  else if(t.dataset.pos){await saveDay(cur,{pos:{[t.dataset.pos]:num(t.value),at:Date.now()}}).catch(()=>{})}
+  else if(t.dataset.oc){await saveVer(cur,{[t.dataset.oc]:{ownerCount:num(t.value),at:Date.now()}}).catch(()=>{})}
+  else if(t.dataset.zi!=null&&t.files[0]){const i=+t.dataset.zi,Z=zd();if(Z.urls[i])URL.revokeObjectURL(Z.urls[i]);Z.files[i]=t.files[0];Z.urls[i]=URL.createObjectURL(t.files[0]);render(true)}
+  else if(t.id==='impFile'&&t.files[0])startImport(t.files[0]);
+  else if(t.dataset.impdate){imp.skip[t.dataset.impdate]=!t.checked}
+  else if(t.dataset.imp){const k=t.dataset.imp;imp||={ch:'gcash',skip:{}};imp[k]=t.type==='checkbox'?t.checked:(k==='ch'||k==='ft')?t.value:(+t.value||0);if(k==='dc'||k==='ac'||k==='fc')imp[k]=+t.value;if(k==='hdr')guessCols();renderImp()}
+  else if(t.id==='mon'&&t.value){month=t.value;render(true)}
+});
+$('#date').addEventListener('change',e=>{if(e.target.value){cur=e.target.value;month=null;render(true)}});
+$('#prev').onclick=()=>{cur=addD(cur,-1);month=null;render(true)};
+$('#next').onclick=()=>{cur=addD(cur,1);month=null;render(true)};
+$('#tday').onclick=()=>{cur=today();month=null;render(true)};
+addEventListener('hashchange',()=>render(true));
+{const hr=new Date().getHours();$('#greet').textContent=(hr<12?'Good morning ☀️':hr<18?'Good afternoon ☀️':'Good evening 🌙');$('#sub').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · Daily cash-up'}
+history.replaceState(null,'',location.pathname+location.search);
+render(true);
+
+/* ---------- connect ---------- */
+if(window.supabase&&/^https:\/\//.test(SUPABASE_URL)&&!/PASTE/.test(SUPABASE_ANON_KEY)){
+  SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:true}});
+  DB={doc:docRef};
+}
+render(true);
+}
+</script>
+</body>
+</html>
