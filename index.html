@@ -228,7 +228,7 @@ function calc(date){
   const collectedN=pm.cashout!=null&&pm.v.collected?1:0,cashoutN=pm.cashout!=null?1:0;
   return{d,shifts,rows,perT,posT,stfT,tot,posSum,got,netSum,cashout,handover,issues,staffIssues,pending,missingShifts,has,hasPos:!!d.pos,collectedN,cashoutN,am,pm,amCashOff};
 }
-const LBL={ok:'Match',short:'Short',over:'Over',wait:'Awaiting',nopos:'No POS upload',nostaff:'Not entered',none:'—'};
+const LBL={ok:'Match',short:'Short',over:'Over',wait:'Awaiting statement',nopos:'No POS upload',nostaff:'Not entered',none:'—'};
 const CLS={ok:'ok',short:'bad',over:'warn',wait:'wait',nopos:'wait',nostaff:'bad',none:'wait'};
 const chip=(st,diff)=>`<span class="chip ${CLS[st]}">${st==='ok'?'✓ ':''}${LBL[st]}${(st==='short'||st==='over')&&diff!=null?' '+h(sgn(diff)):''}</span>`;
 
@@ -507,6 +507,9 @@ function editCard(k){
   <p class="sm" style="margin-top:12px">Counted <b id="oeTot">${h(peso(T.total))}</b>${k==='PM'?` · cashout <b id="oeOut">${h(peso(T.cashout))}</b>`:''}</p>
   <div class="row" style="margin-top:10px"><button class="pri" data-cmd="oeSave">Save changes</button><button data-cmd="oeCancel">Cancel</button><span id="oeMsg" class="sm"></span></div></div>`;
 }
+function totChip(C){const w=C.rows.filter(r=>r.st==='wait'||r.st==='nopos').length;if(!C.hasPos)return'';
+  if(w)return `<div style="margin-top:6px"><span class="mchip wait">Waiting for ${w} statement${w>1?'s':''}</span></div>`;
+  const d=r2(C.got-C.netSum);return `<div style="margin-top:6px"><span class="mchip ${Math.abs(d)<=tol()?'ok':d<0?'bad':'warn'}">${Math.abs(d)<=tol()?'✓ Match':(d<0?'Short ':'Over ')+h(sgn(d))}</span></div>`}
 function vDay(){
   const C=calc(cur);
   let head;
@@ -526,8 +529,7 @@ function vDay(){
   const rows=C.rows.map(r=>`<tr><td><b>${h(r.n)}</b>${r.s?` <span class="mut sm">${h(r.s)}</span>`:''}</td>
     <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}</td><td class="n"><b>${h(peso(r.stf))}</b></td><td>${chip(r.ps,r.pd)}</td>
     <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td>
-    <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
-    <td><button class="mchip ${CLS[r.st]}" data-det="${cur}|${r.k}" style="font-size:13px">${r.st==='ok'?'✓ ':''}${h(LBL[r.st])}${(r.st==='short'||r.st==='over')&&r.diff!=null?' '+h(sgn(r.diff)):''} ›</button></td></tr>`).join('');
+    <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div><div style="text-align:right"><button class="mchip ${CLS[r.st]}" data-det="${cur}|${r.k}" style="font-size:13px;margin-top:6px">${r.st==='ok'?'✓ ':''}${h(LBL[r.st])}${(r.st==='short'||r.st==='over')&&r.diff!=null?' '+h(sgn(r.diff)):''} ›</button></div></td></tr>`).join('');
   const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
   const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
     if(OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
@@ -551,9 +553,9 @@ function vDay(){
   return `<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>${head}</h2>
   <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
   ${banners.map(b=>`<p class="miss">${h(b)}</p>`).join('')}
-  <div class="tcard scroll"><table class="rec stack"><thead><tr><th>Payment mode</th><th class="n">POS says (Z Reading)</th><th class="n">AM typed (reference)</th><th class="n">PM typed</th><th>Did PM type it right?</th><th class="n">Should receive</th><th class="n">Actually received</th><th>Is the money there?</th></tr></thead><tbody>${rows}
-  <tr class="tot"><td>Total Payment</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
-  <p class="help"><b>Did PM type it right?</b> compares what the PM cashier typed with your Z Reading — a mismatch is usually a typing mistake. <b>Is the money there?</b> compares the money actually in the drawer or account with what the POS says — a mismatch here means money is short or over. POS figures come from your <a href="#pos">Z Reading</a>. Type bank and app payouts in Actually received and press Tab, or use <a href="#import">imports</a>.</p>
+  <div class="tcard scroll"><table class="rec stack"><thead><tr><th>Payment mode</th><th class="n">POS says (Z Reading)</th><th class="n">AM typed (reference)</th><th class="n">PM typed</th><th>Did PM type it right?</th><th class="n">Should receive</th><th class="n">Actually received</th></tr></thead><tbody>${rows}
+  <tr class="tot"><td>Total Payment</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}${totChip(C)}</td></tr></tbody></table></div>
+  <p class="help"><b>Did PM type it right?</b> compares what the PM cashier typed with your Z Reading — a mismatch is usually a typing mistake. The badge under <b>Actually received</b> compares the money actually in the drawer or account with what the POS says — a mismatch here means money is short or over. POS figures come from your <a href="#pos">Z Reading</a>. Type bank and app payouts in Actually received and press Tab, or use <a href="#import">imports</a>.</p>
   <div class="grid">${C.shifts.map(shiftCard).join('')}
     <div class="card"><h3>Files</h3>${files.length?`<div class="files">${files.map(f=>`<a href="${h(signed(f.id)||'#')}" target="_blank" rel="noopener">${h(f.name)}</a><span class="sm mut">${h(f.kind)} · ${h(tm(f.at))}</span>`).join('')}</div>`:'<p class="mut">No files uploaded.</p>'}</div>
   </div>`;
