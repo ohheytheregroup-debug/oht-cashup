@@ -253,7 +253,7 @@ async function fn(name,body){const {data,error}=await SB.functions.invoke(name,{
 /* ---------- file parsing ---------- */
 let xlsxP=null;
 function loadXLSX(){if(window.XLSX)return Promise.resolve();return xlsxP||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>{xlsxP=null;no(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)})}
-async function readRows(file){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return{rows:XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),csv:XLSX.utils.sheet_to_csv(ws)}}
+async function readRows(file){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return{wb,rows:XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),csv:XLSX.utils.sheet_to_csv(ws)}}
 const isSheet=f=>/\.(csv|xlsx|xls|txt)$/i.test(f.name);
 function classify(t){
   t=String(t||'').toLowerCase().trim();if(!t)return null;
@@ -416,14 +416,13 @@ function vEntry(){
     <details style="margin-top:8px"><summary>Paste a written report instead</summary>
       <textarea id="paste" rows="7" placeholder="1000:9000&#10;500:2500&#10;100: x&#10;50:50&#10;c: 99" style="margin-top:8px"></textarea>
       <button data-cmd="paste" style="margin-top:8px">Fill the count from text</button><p id="pasteMsg" class="sm"></p></details></div>
-  <div class="card"><h3>3 · Check and save</h3><pre class="rep" id="rep"></pre>
-    <div class="row"><button data-cmd="copy">Copy report</button><span id="copyMsg" class="sm mut"></span></div>
-    <label for="cfNote" style="margin-top:14px">Note for the owner (optional)</label><input id="cfNote" data-cf="note" value="${h(D.note)}">
+  <div class="card"><h3>3 · Save</h3>
+    <label for="cfNote">Note for the owner (optional)</label><input id="cfNote" data-cf="note" value="${h(D.note)}">
     <div class="row" style="margin-top:16px"><button class="pri" data-cmd="saveEntry">Save ${SHIFT} entry</button><span id="saveMsg" class="sm mut">${saved?'Saved '+h(tm(saved.at)):'Not saved yet'}</span></div></div>
   </div>`+both;
 }
 function updEntry(){
-  if(!$('#rep'))return;const D=getDraft();
+  if(!$('#cTot'))return;const D=getDraft();
   for(const dn of DEN){const a=dn*(+D.d[dn]||0);$('#a'+dn).textContent=a?peso(a):''}
   $('#acoins').textContent=num(D.coins)?peso(num(D.coins)):'';
   const T=countTotals(D);$('#cTot').textContent=peso(T.total);const co=$('#cOut');if(co){co.textContent=peso(T.cashout);co.className='n'+(T.cashout<0?' bad':'')}
@@ -440,7 +439,6 @@ function updEntry(){
   else{const df=r2(s-t);badge=Math.abs(df)<=tol()?`<span class="chip ok bigchip">✓ Balanced</span>`:df<0?`<span class="chip bad bigchip">Short ${h(peso(-df))}</span>`:`<span class="chip warn bigchip">Over ${h(peso(df))}</span>`}
   const expl=t!=null&&any&&Math.abs(r2(s-t))>tol()?`<div class="sm" style="margin-top:6px">Payment modes add up to <b>${h(peso(s))}</b>${h(how)}, but Total Payment is <b>${h(peso(t))}</b>. Check each amount against the POS.</div>`:`<div class="sm mut" style="margin-top:6px">Payment modes add up to ${h(peso(s))}${h(how)}.</div>`;
   $('#sSum').innerHTML=`<div class="row"><span class="sm" style="font-weight:800">Status:</span>${badge}</div>${expl}`;
-  $('#rep').textContent=reportText(D);
 }
 
 /* ---------- Owner: POS (Z reading screenshots) ---------- */
@@ -506,7 +504,7 @@ function vDay(){
   const C=calc(cur);
   let head;
   if(!C.has)head='Nothing recorded for this day yet';
-  else if(C.issues)head=`${C.issues} thing${C.issues>1?'s':''} don’t match`;
+  else if(C.issues)head=`${C.issues} thing${C.issues>1?'s don’t':' doesn’t'} match`;
   else if(!C.pm.e)head='Waiting for the PM closing entry';
   else if(!C.hasPos)head='PM closing is in · waiting for your Z Reading';
   else if(C.pending)head=`PM closing matches the Z Reading · waiting on ${C.pending} statement${C.pending>1?'s':''}`;
@@ -556,10 +554,48 @@ function vDay(){
 
 /* ---------- Owner: Import ---------- */
 const CHN=k=>CH.find(c=>c.k===k)?.n||k;
+const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function grabDate(v){if(v instanceof Date&&!isNaN(v))return ymd(v);const m=String(v||'').match(/(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\s+(\d{4})/);if(!m)return toYmd(v,true);const mo=MON.indexOf(m[2].toLowerCase())+1;return mo?`${m[3]}-${String(mo).padStart(2,'0')}-${m[1].padStart(2,'0')}`:null}
+function isGrab(wb){try{return wb.SheetNames.includes('Transactions')&&wb.SheetNames.includes('Summary')&&/GrabMerchant/i.test(XLSX.utils.sheet_to_csv(wb.Sheets.Summary).slice(0,400))}catch(e){return false}}
+function parseGrab(wb){
+  const tr=XLSX.utils.sheet_to_json(wb.Sheets.Transactions,{header:1,raw:true,defval:''});
+  const H=(tr[0]||[]).map(x=>String(x).trim());const ix=n=>H.indexOf(n);
+  const cC=ix('Created On'),cT=ix('Type'),cCat=ix('Category'),cS=ix('Status'),cN=ix('Net Sales');
+  if([cC,cT,cCat,cS,cN].some(i=>i<0))throw new Error('this Grab report is missing the usual columns (Created On, Type, Category, Status, Net Sales)');
+  const D={};
+  for(const r of tr.slice(1)){
+    if(String(r[cS]).trim().toLowerCase()!=='completed')continue;
+    if(!['payment','refund'].includes(String(r[cCat]).trim().toLowerCase()))continue;
+    const t=String(r[cT]).trim().toLowerCase();const k=t==='grabfood'?'grab':t==='grabpay'?'gterm':null;if(!k)continue;
+    const a=num(r[cN]);const d=grabDate(r[cC]);if(a==null||!d)continue;
+    const o=(D[d]||={date:d,grab:0,gterm:0,nGrab:0,nTerm:0});o[k]=r2(o[k]+a);if(k==='grab')o.nGrab++;else o.nTerm++;
+  }
+  const sm=XLSX.utils.sheet_to_json(wb.Sheets.Summary,{header:1,raw:true,defval:''});
+  const after=label=>{const i=sm.findIndex(r=>r.some(x=>String(x).trim()===label));if(i<0)return null;for(let j=i+1;j<Math.min(i+4,sm.length);j++){const c=sm[j].findIndex(x=>String(x).trim()==='Net Sales');if(c>=0)return num(sm[j+1]?.[c])}return null};
+  const rr=sm.find(r=>r.some(x=>String(x).trim()==='Date Range'))||[];const range=rr.map(String).find(x=>/\d+\/\d+\/\d{4}/.test(x))||'';
+  return{days:Object.values(D).sort((a,b)=>a.date<b.date?-1:1),summary:{grab:after('GrabFood'),gterm:after('Payments'),range}};
+}
+function renderGrab(box){
+  const G=imp.grab,days=G.days,sG=r2(days.reduce((a,d)=>a+d.grab,0)),sT=r2(days.reduce((a,d)=>a+d.gterm,0));
+  const ok=(x,y)=>y==null?'':Math.abs(x-y)<=0.01?'<span class="ok">✓ matches Summary</span>':`<span class="warn">Summary says ${h(peso(y))}</span>`;
+  box.innerHTML=`<div class="box" style="max-width:900px"><h3 style="color:var(--acc);margin-bottom:6px">Grab Merchant report recognised</h3>
+    <p class="sm mut" style="margin:0 0 8px">${h(imp.name)}${G.summary.range?' · '+h(G.summary.range):''}</p>
+    <div class="lines"><div><span>GrabFood → Net Sales</span><span class="n">${h(peso(sG))} ${ok(sG,G.summary.grab)}</span></div>
+    <div><span>Payments (Grab Terminal) → Net Sales</span><span class="n">${h(peso(sT))} ${ok(sT,G.summary.gterm)}</span></div></div>
+    <p class="sm mut">Counted: completed payments and refunds only (failed and cancelled ones are left out), split by the day each order was created.</p></div>
+  ${days.length?`<div class="tcard scroll sec"><table class="stack"><thead><tr><th>Use</th><th>Date</th><th class="n">GrabFood Net Sales</th><th class="n">POS GrabFood</th><th class="n">Grab Terminal Net Sales</th><th class="n">POS Grab Terminal</th></tr></thead><tbody>
+    ${days.map(x=>{const p=DAYS[x.date]?.pos||{};return `<tr><td><input type="checkbox" data-impdate="${x.date}" ${imp.skip[x.date]?'':'checked'} style="width:auto;min-height:0" aria-label="Use ${x.date}"></td><td>${h(nice(x.date))}</td><td class="n"><b>${h(peso(x.grab))}</b><div class="sm mut">${x.nGrab} order${x.nGrab===1?'':'s'}</div></td><td class="n">${h(peso(num(p.grab)))}</td><td class="n"><b>${h(peso(x.gterm))}</b><div class="sm mut">${x.nTerm} payment${x.nTerm===1?'':'s'}</div></td><td class="n">${h(peso(num(p.gterm)))}</td></tr>`}).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:14px"><button class="pri" data-cmd="impApply">Apply to checked days</button><span id="impMsg" class="sm">${imp.done?`<span class="ok">${h(imp.done)}</span>`:''}</span></div>
+    <p class="help">This fills \u201cActually received\u201d for GrabFood and Grab Terminal on each day. Grab\u2019s Net Sales is before Grab\u2019s commission, so keep the GrabFood and Grab Terminal fee at 0% in Settings.</p>`
+    :'<p class="miss">No completed Grab payments found in this file.</p>'}
+  <p class="sm" style="margin-top:12px"><a href="#" data-cmd="impReset">Import a different file</a></p>`;
+}
 async function startImport(file){
   const ch=imp?.ch||'gcash';imp={ch,file,name:file.name,rows:null,hdr:0,dc:-1,ac:-1,fc:-1,ft:'',pos:true,dmy:false,skip:{},err:''};
   if(!isSheet(file)){imp.err='Only CSV or Excel statements can be read. For a PDF, type the day’s total on Day status.';renderImp();return}
-  try{const {rows}=await readRows(file);imp.rows=rows;
+  try{const {rows,wb}=await readRows(file);
+    if(isGrab(wb)){imp.mode='grab';imp.grab=parseGrab(wb);renderImp();return}
+    imp.rows=rows;
     let hi=rows.findIndex((r,i)=>i<40&&r.some(x=>/date/i.test(String(x)))&&r.filter(x=>String(x).trim()).length>=2);
     if(hi<0)hi=Math.max(0,rows.findIndex(r=>r.filter(x=>String(x).trim()).length>=3));
     imp.hdr=hi;guessCols();
@@ -579,7 +615,7 @@ function groups(){
 }
 function vImport(){return `<section class="verdict"><h2>Import statements</h2><p class="help">Upload a GCash, Grab, FoodPanda, Grab Terminal or UnionBank statement (CSV or Excel). Money received is added up per date and fills “Received” for each day. One file can cover many days.</p></section><div id="imp"></div>`}
 function renderImp(){
-  const box=$('#imp');if(!box)return;const s=imp||{ch:'gcash'};const H=(s.rows?.[+s.hdr]||[]);
+  const box=$('#imp');if(!box)return;if(imp?.mode==='grab'){renderGrab(box);return}const s=imp||{ch:'gcash'};const H=(s.rows?.[+s.hdr]||[]);
   const opt=sel=>`<option value="-1">—</option>`+H.map((x,i)=>`<option value="${i}" ${+sel===i?'selected':''}>${h(String(x).trim()||'Column '+(i+1))}</option>`).join('');
   const g=s.rows?groups():[];
   box.innerHTML=`<div class="box f2" style="max-width:820px">
@@ -775,7 +811,13 @@ const CMD={
     try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw','fund','drawer'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
     catch(e){$('#posSaved').textContent='Not saved'}finally{b.disabled=false}
   },
+  impReset(){imp=null;renderImp()},
   async impApply(b){
+    if(imp?.mode==='grab'){const g=imp.grab.days.filter(x=>!imp.skip[x.date]);if(!g.length)return;b.disabled=true;const msg=$('#impMsg');
+      const f=await upload(imp.file,'Grab Merchant report');let n=0;
+      for(const x of g){msg.textContent=`Saving ${++n} of ${g.length}…`;
+        try{await saveDay(x.date,{actual:{grab:{amt:x.grab,src:`Grab report · GrabFood Net Sales (${x.nGrab} orders)`,at:Date.now()},gterm:{amt:x.gterm,src:`Grab report · Payments Net Sales (${x.nTerm})`,at:Date.now()}},...(f?{files:{[f.id]:f}}:{})})}catch(e){msg.textContent='Stopped: '+(e.message||e);b.disabled=false;return}}
+      imp.done=`Applied ${g.length} day${g.length>1?'s':''} ✓ — see Day breakdown`;renderImp();return}
     const g=groups().filter(x=>!imp.skip[x.date]);if(!g.length)return;b.disabled=true;const msg=$('#impMsg');
     const f=await upload(imp.file,`${CHN(imp.ch)} statement`);let n=0;
     for(const x of g){msg.textContent=`Saving ${++n} of ${g.length}…`;
@@ -849,4 +891,3 @@ render(true);
 </script>
 </body>
 </html>
-
