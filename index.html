@@ -146,7 +146,7 @@ const sgn=n=>n==null?'—':(n>0?'+':'')+peso(n);
 const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isNaN(v)?null:v;let s=String(v).trim();const neg=/^\(.*\)$/.test(s)||/^-/.test(s)||/^₱?\s*-/.test(s);s=s.replace(/[^0-9.]/g,'');if(!s||s==='.')return null;const n=parseFloat(s);return isNaN(n)?null:(neg?-n:n)};
 const tm=at=>at?new Date(at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const DEN=[1000,500,200,100,50,20];
-const CH=[{k:'cash',n:'Cash'},{k:'gcash',n:'GCash'},{k:'grab',n:'Grab'},{k:'panda',n:'FoodPanda'},{k:'gterm',n:'Grab Terminal'},{k:'bank',n:'Bank transfer',s:'UnionBank'}];
+const CH=[{k:'cash',n:'Cash'},{k:'gcash',n:'GCash'},{k:'grab',n:'GrabFood'},{k:'panda',n:'FoodPanda'},{k:'gterm',n:'Grab Terminal'},{k:'bank',n:'Bank Transfer',s:'UnionBank'}];
 const DEF={label:'OHT Report',float:3000,tol:1,fee:{gcash:0,grab:0,panda:0,gterm:0,bank:0}};
 const IDLE=15*60*1000;
 
@@ -188,7 +188,7 @@ function calc(date){
   const shifts=SH.map(k=>{
     const e=S[k],c=e?.count||null,v=V[k]||{};
     const cs=c?r2((+c.total||0)-(+c.floatIn||0)-(+c.payIn||0)+(+c.payouts||0)):null;
-    const fl=c?(+c.floatIn||0):(+CFG.float||0);const ceRaw=num(e?.sales?.cash);const ce=ceRaw==null?null:r2(ceRaw-fl);const cashChk=cs==null||ce==null?null:r2(cs-ce);
+    const fl=c?(+c.floatIn||0):(+CFG.float||0);const ceRaw=num(e?.sales?.cash);const ce=ceRaw;const cashChk=cs==null||ce==null?null:r2(cs-ce);
     const cashout=c&&k==='PM'?+c.cashout:null,oc=num(v.ownerCount),own=cashout==null||oc==null?null:r2(oc-cashout);
     const ownSt=own==null?(v.collected&&cashout!=null?'wait':'none'):Math.abs(own)<=tol()?'ok':own<0?'short':'over';
     return{k,e,c,v,cs,ce,ceRaw,fl,cashChk,cashout,oc,own,ownSt,missing:missingOf(e)};
@@ -213,7 +213,7 @@ function calc(date){
   const handover=null;const cashout=pm.cashout;const amCashOff=am.cashChk!=null&&Math.abs(am.cashChk)>tol();
   const recvIssues=rows.filter(r=>bad(r.st)).length;
   const staffIssues=rows.filter(r=>bad(r.ps)).length+(bad(tot.ps)?1:0);
-  const shiftIssues=(bad(pm.ownSt)?1:0)+(pm.cashChk!=null&&Math.abs(pm.cashChk)>tol()?1:0);
+  const shiftIssues=(bad(pm.ownSt)?1:0);
   const issues=recvIssues+staffIssues+shiftIssues;
   const pending=rows.filter(r=>r.st==='wait'||r.st==='nopos').length;
   const missingShifts=shifts.filter(sh=>!sh.e).map(sh=>sh.k);
@@ -373,7 +373,7 @@ function reportText(D){
   for(const dn of DEN){const a=dn*(+D.d[dn]||0);if(a||[1000,500,100,50].includes(dn))L.push(`${dn}:${a||' x'}`)}
   L.push(`c: ${num(D.coins)||' x'}`);
   if(num(D.payIn))L.push(`PAY IN: ${num(D.payIn).toLocaleString('en-PH')}`);
-  if(num(D.payouts))L.push(`PAID OUT: ${num(D.payouts).toLocaleString('en-PH')}${D.payNote?' ('+D.payNote+')':''}`);
+  if(num(D.payouts))L.push(`LESS WITHDRAWAL: ${num(D.payouts).toLocaleString('en-PH')}${D.payNote?' ('+D.payNote+')':''}`);
   L.push(`TOTAL: ${T.total.toLocaleString('en-PH')}`);if(SHIFT==='PM')L.push(`TOTAL CASHOUT: ${T.cashout.toLocaleString('en-PH')}`);
   return L.join('\n');
 }
@@ -399,19 +399,19 @@ function vEntry(){
   </section>
   <div class="grid" style="margin-top:0">
   <div class="card"><h3>1 · ${SHIFT==='PM'?'Whole-day sales at closing':'AM sales so far'}</h3><div class="f2">
-    ${CH.map(ch=>`<div><label for="s_${ch.k}">${ch.k==='cash'?`Cash (including ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`:h(ch.n)}</label><input id="s_${ch.k}" inputmode="decimal" data-sf="${ch.k}" value="${h(D.sales[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
-    <div><label for="s_pos">Total Payment (excluding ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)${SHIFT==='PM'?' · whole day':''}</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
+    ${CH.map(ch=>`<div><label for="s_${ch.k}">${ch.k==='cash'?`Cash (sales only — without the ₱${(+CFG.float||0).toLocaleString('en-PH')} Opening Fund)`:h(ch.n)}</label><input id="s_${ch.k}" inputmode="decimal" data-sf="${ch.k}" value="${h(D.sales[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
+    <div><label for="s_pos">Total Payment (Payment Received)${SHIFT==='PM'?' · whole day':''}</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
     <p id="sSum" class="sm"></p></div>
   <div class="card"><h3>2 · Cash count at end of ${SHIFT}</h3>
     <div class="den">${DEN.map(dn=>`<b>₱${dn}</b><input inputmode="numeric" data-den="${dn}" value="${h(D.d[dn]??'')}" placeholder="pcs" aria-label="Number of ₱${dn} bills"><span class="n" id="a${dn}"></span>`).join('')}
     <b>Coins</b><input inputmode="decimal" data-cf="coins" value="${h(D.coins)}" placeholder="amount" aria-label="Coins total"><span class="n" id="acoins"></span></div>
     <div class="f2" style="margin-top:14px">
-      <div><label for="cfF">Opening float (start of day)</label><input id="cfF" inputmode="decimal" data-cf="floatIn" value="${h(D.floatIn)}"></div>
+      <div><label for="cfF">Opening Fund</label><input id="cfF" inputmode="decimal" data-cf="floatIn" value="${h(D.floatIn)}"></div>
       ${SHIFT==='PM'?`<div><label for="cfL">Leave for tomorrow</label><input id="cfL" inputmode="decimal" data-cf="leave" value="${h(D.leave)}"></div>`:''}
       <div><label for="cfI">Pay In (cash added to the drawer)</label><input id="cfI" inputmode="decimal" data-cf="payIn" value="${h(D.payIn??'')}" placeholder="0"></div>
-      <div><label for="cfP">Cash paid out ${SHIFT==='PM'?'today (whole day)':'so far'}</label><input id="cfP" inputmode="decimal" data-cf="payouts" value="${h(D.payouts)}" placeholder="0"></div>
-      <div><label for="cfN">Paid out for</label><input id="cfN" data-cf="payNote" value="${h(D.payNote)}" placeholder="e.g. ice, milk"></div></div>
-    <div class="lines" style="margin-top:14px"><div><span>Total counted</span><b class="n" id="cTot"></b></div><div><span>Cash sales by count</span><span class="n" id="cSales"></span></div>${SHIFT==='PM'?'<div><span>Total cashout</span><b class="n" id="cOut"></b></div>':''}</div>
+      <div><label for="cfP">Less Withdrawal (cash taken out)</label><input id="cfP" inputmode="decimal" data-cf="payouts" value="${h(D.payouts)}" placeholder="0"></div>
+      <div><label for="cfN">Withdrawal for</label><input id="cfN" data-cf="payNote" value="${h(D.payNote)}" placeholder="e.g. ice, milk"></div></div>
+    <div class="lines" style="margin-top:14px"><div><span>Cash in Drawer (counted)</span><b class="n" id="cTot"></b></div><div><span>Expected Drawer</span><span class="n" id="cExp"></span></div><div><span>Short/Over</span><b class="n" id="cSO"></b></div>${SHIFT==='PM'?'<div><span>Total cashout</span><b class="n" id="cOut"></b></div>':''}</div>
     <p id="cChk" class="sm"></p>
     <details style="margin-top:8px"><summary>Paste a written report instead</summary>
       <textarea id="paste" rows="7" placeholder="1000:9000&#10;500:2500&#10;100: x&#10;50:50&#10;c: 99" style="margin-top:8px"></textarea>
@@ -427,12 +427,13 @@ function updEntry(){
   for(const dn of DEN){const a=dn*(+D.d[dn]||0);$('#a'+dn).textContent=a?peso(a):''}
   $('#acoins').textContent=num(D.coins)?peso(num(D.coins)):'';
   const T=countTotals(D);$('#cTot').textContent=peso(T.total);const co=$('#cOut');if(co){co.textContent=peso(T.cashout);co.className='n'+(T.cashout<0?' bad':'')}
-  const cs=r2(T.total-(num(D.floatIn)||0)-(num(D.payIn)||0)+(num(D.payouts)||0));$('#cSales').textContent=peso(cs);
-  const ec=num(D.sales.cash)==null?null:r2(num(D.sales.cash)-(num(D.floatIn)||0));
-  $('#cChk').innerHTML=ec==null?'':Math.abs(cs-ec)<=tol()?`<span class="ok">✓ Matches the cash you typed.</span>`:`<span class="warn">The drawer count doesn’t match the cash you typed (${h(sgn(r2(cs-ec)))}). Please recount or check.</span>`;
+  const ec=num(D.sales.cash);const ex=ec==null?null:r2((num(D.floatIn)||0)+ec+(num(D.payIn)||0)-(num(D.payouts)||0));
+  $('#cExp').textContent=ex==null?'Enter cash sales':peso(ex);const so=ex==null?null:r2(T.total-ex);
+  $('#cSO').textContent=so==null?'—':sgn(so);$('#cSO').className='n '+(so==null?'':Math.abs(so)<=tol()?'ok':so<0?'bad':'warn');
+  $('#cChk').innerHTML=so==null?'<span class="mut">Expected Drawer = Opening Fund + Cash sales + Pay In − Less Withdrawal</span>':Math.abs(so)<=tol()?`<span class="ok">✓ Drawer balanced.</span>`:`<span class="${so<0?'bad':'warn'}">Drawer is ${so<0?'short':'over'} by ${h(peso(Math.abs(so)))}. Please recount or check.</span>`;
   const fl=num(D.floatIn)||0,hasCash=num(D.sales.cash)!=null;
-  const s=r2(CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0)-(hasCash?fl:0)),t=num(D.sales.pos);
-  const how=hasCash?` (cash minus the ${peso(fl)} starting cash)`:'';
+  const s=r2(CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0)),t=num(D.sales.pos);
+  const how='';
   const any=CH.some(c=>num(D.sales[c.k])!=null);
   let badge;
   if(!any||t==null)badge=`<span class="chip wait">${t==null?'Enter Total Payment to check':'Enter the payment amounts'}</span>`;
@@ -459,22 +460,25 @@ function vPos(){
     <div class="card"><h3>1 · Screenshots</h3><div class="zgrid">${slot(0)}${slot(1)}</div></div>
     <div class="card"><h3>2 · Totals from the Z Reading</h3><div class="f2">
       ${CH.map(ch=>`<div><label for="p_${ch.k}">${h(ch.n)}</label><input id="p_${ch.k}" inputmode="decimal" data-pd="${ch.k}" value="${h(P[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
-      <div><label for="p_total">Total sales</label><input id="p_total" inputmode="decimal" data-pd="total" value="${h(P.total??'')}" placeholder="0.00"></div></div>
+      <div><label for="p_total">Payment Received (Total)</label><input id="p_total" inputmode="decimal" data-pd="total" value="${h(P.total??'')}" placeholder="0.00"></div></div>
       <h3 style="margin:16px 0 8px;font-size:16px">Cash in / out of the drawer</h3><div class="f2">
+      <div><label for="p_fund">Opening Fund</label><input id="p_fund" inputmode="decimal" data-pd="fund" value="${h(P.fund??(+CFG.float||0))}"></div>
       <div><label for="p_payin">Pay In</label><input id="p_payin" inputmode="decimal" data-pd="payin" value="${h(P.payin??'')}" placeholder="0.00"></div>
-      <div><label for="p_withdraw">Less Withdrawal</label><input id="p_withdraw" inputmode="decimal" data-pd="withdraw" value="${h(P.withdraw??'')}" placeholder="0.00"></div></div>
+      <div><label for="p_withdraw">Less Withdrawal</label><input id="p_withdraw" inputmode="decimal" data-pd="withdraw" value="${h(P.withdraw??'')}" placeholder="0.00"></div>
+      <div><label for="p_drawer">Cash in Drawer</label><input id="p_drawer" inputmode="decimal" data-pd="drawer" value="${h(P.drawer??'')}" placeholder="0.00"></div></div>
       <p id="posSum" class="sm"></p><p id="drawerLine" class="sm"></p>
       <div class="row" style="margin-top:12px"><button class="pri" data-cmd="saveZ">Save Z Reading</button><span id="zMsg" class="sm mut">${sp.at?'Saved '+h(tm(sp.at))+' · <a href="#day">See the breakdown</a>':''}</span></div></div>
   </div>`;
 }
-function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const dl=$('#drawerLine');if(dl){const c=num(P.cash);dl.innerHTML=c==null?'':`Cash expected in the drawer at closing: <b>${h(peso(r2((+CFG.float||0)+c+(num(P.payin)||0)-(num(P.withdraw)||0))))}</b> <span class="mut">(₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash + cash sales + pay in − withdrawal)</span>`}const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
+function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const dl=$('#drawerLine');if(dl){const c=num(P.cash);const fund=num(P.fund)??(+CFG.float||0);const ex=c==null?null:r2(fund+c+(num(P.payin)||0)-(num(P.withdraw)||0));const dr=num(P.drawer);const so=ex!=null&&dr!=null?r2(dr-ex):null;
+  dl.innerHTML=ex==null?'':`Expected Drawer: <b>${h(peso(ex))}</b> <span class="mut">(Opening Fund + Cash + Pay In − Less Withdrawal)</span>${so!=null?`<br>Short/Over: <b class="${Math.abs(so)<=tol()?'ok':so<0?'bad':'warn'}">${h(sgn(so))}</b> <span class="mut">— should match the Short/Over on the Z Reading</span>`:''}`}const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
 
 /* ---------- Owner: Day ---------- */
 let OED=null;
 function shiftStatus(sh){
   const e=sh.e;if(!e)return '';const S=e.sales||{},fl=sh.c?(+sh.c.floatIn||0):(+CFG.float||0);
   const any=CH.some(c=>num(S[c.k])!=null),t=num(S.pos);
-  const sum=any?r2(CH.reduce((a,c)=>a+(num(S[c.k])||0),0)-(num(S.cash)!=null?fl:0)):null;
+  const sum=any?r2(CH.reduce((a,c)=>a+(num(S[c.k])||0),0)):null;
   const pd=sum!=null&&t!=null?r2(sum-t):null,cd=sh.cashChk;
   const lab=(d,ok)=>d==null?'<span class="mut">not enough info</span>':Math.abs(d)<=tol()?`<span class="ok">✓ ${ok}</span>`:d<0?`<span class="bad">Short ${h(peso(-d))}</span>`:`<span class="warn">Over ${h(peso(d))}</span>`;
   let main;
@@ -483,7 +487,7 @@ function shiftStatus(sh){
   else if(cd==null&&pd==null)main=`<span class="chip wait bigchip">Incomplete</span>`;
   else main=`<span class="chip ok bigchip">✓ Balanced</span>`;
   return `<div style="margin:4px 0 12px"><div class="row">${main}</div>
-    <div class="sm" style="margin-top:6px">Cash count vs cash typed: ${lab(cd,'Matches')}<br>Payment modes vs Total Payment: ${lab(pd,'Matches')}</div></div>`;
+    <div class="sm" style="margin-top:6px">Drawer (Short/Over): ${lab(cd,'Balanced')}<br>Payment modes vs Total Payment: ${lab(pd,'Matches')}</div></div>`;
 }
 function editCard(k){
   const D=OED;const prev=SHIFT;SHIFT=k;const T=countTotals(D);SHIFT=prev;
@@ -491,9 +495,9 @@ function editCard(k){
   return `<div class="card" style="border-top-color:var(--warn)"><h3>${D.isNew?'New':'Editing'} ${k} entry · ${h(D.forStaff?D.forStaff+' (entered by owner)':sname(D.staffId,D.staffName))}</h3>
   <p class="sm mut" style="margin-top:-8px">${D.ownerMade?'This entry will be marked \u201centered by owner\u201d.':'Your changes will be marked \u201cedited by owner\u201d.'}</p>
   ${D.ownerMade?`<div style="max-width:320px;margin:6px 0 10px"><label for="oe_forStaff">Cashier on duty</label><select id="oe_forStaff" data-oe="forStaff"><option value="">— choose —</option>${Object.values(STAFF||{}).filter(x=>x.role==='staff').map(x=>`<option ${D.forStaff===x.name?'selected':''}>${h(x.name)}</option>`).join('')}</select></div>`:''}
-  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos',`Total Payment (excluding ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`,D.sales.pos)}</div>
+  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?'Cash (sales only)':h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos','Total Payment (Payment Received)',D.sales.pos)}</div>
   <label style="margin-top:14px">Cash count (pieces)</label><div class="f2">${DEN.map(dn=>`<div><label for="oe_d${dn}">₱${dn}</label><input id="oe_d${dn}" inputmode="numeric" data-oe="d${dn}" value="${h(D.d[dn]||'')}"></div>`).join('')}${inp('coins','Coins (amount)',D.coins)}</div>
-  <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payIn','Pay In',D.payIn)}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
+  <div class="f2" style="margin-top:12px">${inp('floatIn','Opening Fund',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payIn','Pay In',D.payIn)}${inp('payouts','Less Withdrawal',D.payouts)}<div><label for="oe_payNote">Withdrawal for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
   <div><label for="oe_note" style="margin-top:12px">Note</label><input id="oe_note" data-oe="note" value="${h(D.note||'')}"></div>
   <p class="sm" style="margin-top:12px">Counted <b id="oeTot">${h(peso(T.total))}</b>${k==='PM'?` · cashout <b id="oeOut">${h(peso(T.cashout))}</b>`:''}</p>
   <div class="row" style="margin-top:10px"><button class="pri" data-cmd="oeSave">Save changes</button><button data-cmd="oeCancel">Cancel</button><span id="oeMsg" class="sm"></span></div></div>`;
@@ -515,7 +519,7 @@ function vDay(){
   if(C.amCashOff)banners.push(`AM shift · drawer count is ${sgn(C.am.cashChk)} vs the cash sales AM entered (for reference)`);
   const pc=v=>`<td class="n">${h(peso(v))}</td>`;
   const rows=C.rows.map(r=>`<tr><td><b>${h(r.n)}</b>${r.s?` <span class="mut sm">${h(r.s)}</span>`:''}</td>
-    <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
+    <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}</td><td class="n"><b>${h(peso(r.stf))}</b></td><td>${chip(r.ps,r.pd)}</td>
     <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td>
     <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
     <td>${chip(r.st,r.diff)}</td></tr>`).join('');
@@ -525,12 +529,13 @@ function vDay(){
     if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p><button data-cmd="newEntry" data-k="${sh.k}" style="margin-top:10px">➕ Enter ${sh.k} for staff</button></div>`;
     return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(whoE(e))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>${shiftStatus(sh)}
     ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
-    ${c?`<div class="lines"><div><span>Counted in drawer</span><b class="n">${h(peso(c.total))}</b></div>
-      <div><span>Less opening float</span><span class="n">−${h(peso(+c.floatIn||0))}</span></div>
-      ${+c.payIn?`<div><span>Less pay in</span><span class="n">−${h(peso(+c.payIn))}</span></div>`:''}
-      <div><span>Plus cash paid out${c.payNote?' ('+h(c.payNote)+')':''}</span><span class="n">+${h(peso(+c.payouts||0))}</span></div>
-      <div><span>Cash sales by count</span><span class="n">${h(peso(sh.cs))}</span></div></div>
-      ${sh.cashChk!=null?(Math.abs(sh.cashChk)<=tol()?`<p class="sm ok">✓ Matches the cash sales they entered</p>`:`<p class="sm bad">Count is ${h(sgn(sh.cashChk))} vs the cash they typed (${h(peso(sh.ceRaw))} − ${h(peso(sh.fl))} starting cash)</p>`):''}
+    ${c?`<div class="lines"><div><span>Opening Fund</span><span class="n">${h(peso(+c.floatIn||0))}</span></div>
+      <div><span>+ Cash sales (typed)</span><span class="n">${h(peso(sh.ceRaw))}</span></div>
+      <div><span>+ Pay In</span><span class="n">${h(peso(+c.payIn||0))}</span></div>
+      <div><span>− Less Withdrawal${c.payNote?' ('+h(c.payNote)+')':''}</span><span class="n">${h(peso(+c.payouts||0))}</span></div>
+      <div><span>= Expected Drawer</span><span class="n">${sh.ceRaw==null?'—':h(peso(r2((+c.floatIn||0)+sh.ceRaw+(+c.payIn||0)-(+c.payouts||0))))}</span></div>
+      <div><span>Cash in Drawer (counted)</span><b class="n">${h(peso(c.total))}</b></div></div>
+      ${sh.cashChk!=null?(Math.abs(sh.cashChk)<=tol()?`<p class="sm ok">✓ Short/Over: 0.00 — drawer balanced</p>`:`<p class="sm ${sh.cashChk<0?'bad':'warn'}">Short/Over: ${h(sgn(sh.cashChk))}</p>`):''}
       ${sh.k==='PM'?`<p class="mut sm" style="margin:12px 0 0">Cashout (left ${h(peso(+c.leave||0))} in drawer)</p><div class="big">${h(peso(sh.cashout))}</div>
       <div class="row" style="margin:12px 0"><button data-col="${sh.k}" aria-pressed="${!!v.collected}" class="toggle">${v.collected?'✓ Collected':'Mark as collected'}</button>${v.collectedAt?`<span class="sm mut">${h(tm(v.collectedAt))}</span>`:''}</div>
       <label for="oc_${sh.k}">Your own count</label><div class="row"><input id="oc_${sh.k}" data-oc="${sh.k}" inputmode="decimal" style="max-width:170px" value="${v.ownerCount??''}" placeholder="0.00">${chip(sh.ownSt,sh.own)}</div>`:'<p class="sm mut" style="margin-top:10px">For reference only — the PM closing is the day\u2019s baseline and the only cashout.</p>'}`
@@ -721,7 +726,7 @@ const CMD={
     try{
       const images=[...(sp.images||[])];const files={};
       for(const i of [0,1])if(Z.files[i]){m.textContent=`Saving screenshot ${i+1}…`;const f=await upload(Z.files[i],'Z Reading');if(!f)throw new Error('screenshot upload failed');images[i]={id:f.id,name:f.name};files[f.id]=f}
-      const pos={images:images.filter(Boolean),at:Date.now()};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw'])pos[k]=num(P[k]);
+      const pos={images:images.filter(Boolean),at:Date.now()};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw','fund','drawer'])pos[k]=num(P[k]);
       await saveDay(cur,Object.keys(files).length?{pos,files}:{pos});
       zdraft[cur]={files:[null,null],urls:[null,null]};P._dirty=false;P._at=pos.at;
       render(true);const mm=$('#zMsg');if(mm){mm.className='sm ok';mm.innerHTML='Saved ✓ · <a href="#day">See the breakdown</a>'}
@@ -767,7 +772,7 @@ const CMD={
   },
   async fixPos(b){
     const P=getPos();b.disabled=true;$('#posSaved').textContent='Saving…';
-    try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
+    try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw','fund','drawer'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
     catch(e){$('#posSaved').textContent='Not saved'}finally{b.disabled=false}
   },
   async impApply(b){
