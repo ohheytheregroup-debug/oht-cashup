@@ -158,6 +158,7 @@ const draft={},posDraft={};
 
 function note(t){const n=$('#note');n.textContent=t||'';n.style.display=t?'block':'none'}
 const sname=(id,fb)=>STAFF?.[id]?.name||fb||'Unknown';
+const whoE=e=>e?.forStaff?`${e.forStaff} (entered by owner)`:sname(e?.staffId,e?.staffName);
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 
 /* ---------- calculations ---------- */
@@ -380,7 +381,7 @@ function entryCard(k){
   const e=ENT[`${cur}--${k}`];
   if(!e)return `<div class="card"><h3>${k} shift</h3><p class="mut">Not entered yet.</p></div>`;
   const c=e.count,mine=e.staffId===SESS?.id;
-  return `<div class="card"><h3>${k} shift · ${h(sname(e.staffId,e.staffName))}${mine?' (you)':''}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}${mine?'':' · view only'}</p>
+  return `<div class="card"><h3>${k} shift · ${h(whoE(e))}${mine?' (you)':''}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}${mine?'':' · view only'}</p>
   <div class="lines">${CH.map(ch=>`<div><span>${h(ch.n)}</span><span class="n">${h(peso(num(e.sales?.[ch.k])))}</span></div>`).join('')}
   <div><span>Total Payment</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
   ${c?`<p class="sm" style="margin:10px 0 0">Drawer counted <b>${h(peso(c.total))}</b>${k==='PM'&&c.cashout!=null?` · cashout <b>${h(peso(c.cashout))}</b>`:''}</p>`:''}
@@ -392,7 +393,7 @@ function vEntry(){
   const head=`<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>Hi ${h(SESS.name)}, which shift are you closing?</h2>
   <div class="row" role="group" aria-label="Shift" style="margin-bottom:12px">${SH.map(k=>{const e=ENT[`${cur}--${k}`];return `<button class="toggle" data-cmd="shift" data-s="${k}" aria-pressed="${SHIFT===k}">${k} shift${e?(e.staffId===SESS.id?' ✓':' 🔒'):''}</button>`}).join('')}</div></section>`;
   const both=`<div class="sec"><h2>Today’s entries</h2><p class="help">Both shifts can see each other’s entries. Only the person who saved an entry can change it.</p><div class="grid" style="margin-top:8px">${SH.map(entryCard).join('')}</div></div>`;
-  if(other)return head+`<p class="miss">🔒 The ${SHIFT} shift was entered by ${h(sname(saved.staffId,saved.staffName))} at ${h(tm(saved.at))}. Only ${h(sname(saved.staffId,saved.staffName))} can change it. If it was saved under the wrong shift, ask the owner to delete it.</p>`+both;
+  if(other)return head+`<p class="miss">🔒 The ${SHIFT} shift was entered by ${h(whoE(saved))} at ${h(tm(saved.at))}. Only ${h(whoE(saved))} can change it. If it was saved under the wrong shift, ask the owner to delete it.</p>`+both;
   return head+`<section class="verdict" style="padding-top:0">
   <p class="help">${SHIFT==='PM'?'You are closing the day. Enter the <b>whole day</b> sales from the POS, count the drawer and work out the cashout. These are the final figures the owner checks.':'Enter the POS sales so far and count the drawer. This is a reference check for the owner — no cashout at AM.'}</p>
   </section>
@@ -473,8 +474,9 @@ let OED=null;
 function editCard(k){
   const D=OED;const prev=SHIFT;SHIFT=k;const T=countTotals(D);SHIFT=prev;
   const inp=(id,lbl,val)=>`<div><label for="oe_${id}">${lbl}</label><input id="oe_${id}" inputmode="decimal" data-oe="${id}" value="${h(val??'')}"></div>`;
-  return `<div class="card" style="border-top-color:var(--warn)"><h3>Editing ${k} entry · ${h(sname(D.staffId,D.staffName))}</h3>
-  <p class="sm mut" style="margin-top:-8px">Your changes will be marked \u201cedited by owner\u201d.</p>
+  return `<div class="card" style="border-top-color:var(--warn)"><h3>${D.isNew?'New':'Editing'} ${k} entry · ${h(D.forStaff?D.forStaff+' (entered by owner)':sname(D.staffId,D.staffName))}</h3>
+  <p class="sm mut" style="margin-top:-8px">${D.ownerMade?'This entry will be marked \u201centered by owner\u201d.':'Your changes will be marked \u201cedited by owner\u201d.'}</p>
+  ${D.ownerMade?`<div style="max-width:320px;margin:6px 0 10px"><label for="oe_forStaff">Cashier on duty</label><select id="oe_forStaff" data-oe="forStaff"><option value="">— choose —</option>${Object.values(STAFF||{}).filter(x=>x.role==='staff').map(x=>`<option ${D.forStaff===x.name?'selected':''}>${h(x.name)}</option>`).join('')}</select></div>`:''}
   <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos',`Total Payment (excluding ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`,D.sales.pos)}</div>
   <label style="margin-top:14px">Cash count (pieces)</label><div class="f2">${DEN.map(dn=>`<div><label for="oe_d${dn}">₱${dn}</label><input id="oe_d${dn}" inputmode="numeric" data-oe="d${dn}" value="${h(D.d[dn]||'')}"></div>`).join('')}${inp('coins','Coins (amount)',D.coins)}</div>
   <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payIn','Pay In',D.payIn)}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
@@ -494,7 +496,7 @@ function vDay(){
   const banners=[];
   for(const sh of C.shifts){
     if(!sh.e){if(C.has)banners.push(`${sh.k} shift: nothing entered yet`)}
-    else if(sh.missing.length)banners.push(`${sh.k} shift · ${sname(sh.e.staffId,sh.e.staffName)} didn’t enter: ${sh.missing.join(', ')}`);
+    else if(sh.missing.length)banners.push(`${sh.k} shift · ${whoE(sh.e)} didn’t enter: ${sh.missing.join(', ')}`);
   }
   if(C.amCashOff)banners.push(`AM shift · drawer count is ${sgn(C.am.cashChk)} vs the cash sales AM entered (for reference)`);
   const pc=v=>`<td class="n">${h(peso(v))}</td>`;
@@ -505,9 +507,9 @@ function vDay(){
     <td>${chip(r.st,r.diff)}</td></tr>`).join('');
   const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
   const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
-    if(e&&OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
-    if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p></div>`;
-    return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(sname(e.staffId,e.staffName))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>
+    if(OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
+    if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p><button data-cmd="newEntry" data-k="${sh.k}" style="margin-top:10px">➕ Enter ${sh.k} for staff</button></div>`;
+    return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(whoE(e))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>
     ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
     ${c?`<div class="lines"><div><span>Counted in drawer</span><b class="n">${h(peso(c.total))}</b></div>
       <div><span>Less opening float</span><span class="n">−${h(peso(+c.floatIn||0))}</span></div>
@@ -520,7 +522,7 @@ function vDay(){
       <label for="oc_${sh.k}">Your own count</label><div class="row"><input id="oc_${sh.k}" data-oc="${sh.k}" inputmode="decimal" style="max-width:170px" value="${v.ownerCount??''}" placeholder="0.00">${chip(sh.ownSt,sh.own)}</div>`:'<p class="sm mut" style="margin-top:10px">For reference only — the PM closing is the day\u2019s baseline and the only cashout.</p>'}`
       :`<p class="mut">No cash count.</p>`}
     ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details>
-    ${e.ownerEdit?`<p class="sm warn" style="margin-top:8px">✏️ Edited by owner · ${h(tm(e.ownerEdit.at))}</p>`:''}
+    ${e.ownerEdit?`<p class="sm warn" style="margin-top:8px">${e.ownerEdit.created?'➕ Entered by owner':'✏️ Edited by owner'} · ${h(tm(e.ownerEdit.at))}</p>`:''}
     <div class="row" style="margin-top:12px"><button data-cmd="editEntry" data-k="${sh.k}">✏️ Edit ${sh.k} entry</button><button data-cmd="delEntry" data-k="${sh.k}">🗑 Delete</button></div></div>`};
   return `<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>${head}</h2>
   <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
@@ -600,7 +602,7 @@ function vOverview(){
     if(st.kind==='ok')ok++;if(st.kind==='short'){shortN++;shortAmt+=st.amt}if(st.kind==='over')overN++;
     if(pm.cashout!=null&&!pm.v.collected){unc++;uncAmt+=pm.cashout}
     if(pm.cashout!=null&&pm.oc==null)unv++;if(bad(pm.ownSt))cntBad++;
-    const who=sh=>sh.e?h(sname(sh.e.staffId,sh.e.staffName)):'<span class="bad">—</span>';
+    const who=sh=>sh.e?h(whoE(sh.e)):'<span class="bad">—</span>';
     const col=pm.cashout==null?'<span class="mut">—</span>':pm.v.collected?'<span class="chip ok">✓ Collected</span>':'<span class="chip warn">Not yet</span>';
     const mine=pm.cashout==null?'<span class="mut">—</span>':pm.oc==null?'<span class="chip wait">Not counted</span>':chip(pm.ownSt,pm.own);
     return `<tr class="click" data-go="${d}" tabindex="0"><td><b>${h(pY(d).toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'}))}</b></td>
@@ -623,7 +625,7 @@ function vHistory(){
     if(C.has){pos+=C.posT??C.posSum;got+=C.got;if(C.issues)badN++}
     miss+=C.missingShifts.length;
     for(const sh of C.shifts){if(sh.cashout!=null&&!sh.v.collected){unc+=sh.cashout;uncN++}if(sh.cashout!=null&&sh.oc==null)unv++}
-    const sc=sh=>!sh.e?'<td><span class="bad">—</span></td>':`<td>${h(sname(sh.e.staffId,sh.e.staffName))}${sh.missing.length?`<div class="sm bad">Missing ${h(sh.missing.length)}</div>`:''}</td>`;
+    const sc=sh=>!sh.e?'<td><span class="bad">—</span></td>':`<td>${h(whoE(sh.e))}${sh.missing.length?`<div class="sm bad">Missing ${h(sh.missing.length)}</div>`:''}</td>`;
     const cell=r=>r.st==='none'?'<td class="mut">—</td>':`<td class="n ${CLS[r.st]}">${r.st==='ok'?'✓':r.st==='wait'?'…':r.st==='nopos'?'?':h(sgn(r.diff))}</td>`;
     const sv=!C.pm.e?'<span class="bad">No PM entry</span>':!C.hasPos?'<span class="mut">No Z</span>':C.staffIssues?`<span class="bad">${C.staffIssues} off</span>`:'<span class="ok">✓</span>';
     const ownBad=C.shifts.filter(sh=>bad(sh.ownSt)).length,ownOk=C.shifts.filter(sh=>sh.ownSt==='ok').length;
@@ -713,14 +715,21 @@ const CMD={
     finally{const bb=main.querySelector('[data-cmd=saveZ]');if(bb)bb.disabled=false}
   },
   editEntry(b){const k=b.dataset.k,e=ENT[`${cur}--${k}`];if(!e)return;const c=e.count||{};
-    OED={key:`${cur}--${k}`,k,staffId:e.staffId,staffName:e.staffName,sales:{...(e.sales||{})},d:{...(c.d||{})},coins:c.coins??'',floatIn:c.floatIn??(+CFG.float||0),leave:c.leave??(+CFG.float||0),payouts:c.payouts??'',payIn:c.payIn??'',payNote:c.payNote||'',note:e.note||''};render(true)},
+    OED={key:`${cur}--${k}`,k,ownerMade:!!e.forStaff||e.staffId===ME,forStaff:e.forStaff||'',staffId:e.staffId,staffName:e.staffName,sales:{...(e.sales||{})},d:{...(c.d||{})},coins:c.coins??'',floatIn:c.floatIn??(+CFG.float||0),leave:c.leave??(+CFG.float||0),payouts:c.payouts??'',payIn:c.payIn??'',payNote:c.payNote||'',note:e.note||''};render(true)},
+  newEntry(b){const k=b.dataset.k;const am=ENT[`${cur}--AM`]?.count;
+    OED={key:`${cur}--${k}`,k,isNew:true,ownerMade:true,staffId:ME,staffName:'Owner',forStaff:'',sales:{},d:{},coins:'',floatIn:k==='PM'&&am?.floatIn!=null?am.floatIn:(+CFG.float||0),leave:+CFG.float||0,payIn:'',payouts:'',payNote:'',note:''};render(true)},
   oeCancel(){OED=null;render(true)},
   async oeSave(b){
     const D=OED;if(!D)return;b.disabled=true;const m=$('#oeMsg');
     const prev=SHIFT;SHIFT=D.k;const T=countTotals(D);const text=reportText(D);SHIFT=prev;
     const d={};for(const dn of DEN)d[dn]=+D.d[dn]||0;const sales={};for(const k of [...CH.map(c=>c.k),'pos'])sales[k]=num(D.sales[k]);
     const count=T.total>0?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payIn:num(D.payIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:D.k==='PM'?(num(D.leave)||0):null,total:T.total,cashout:D.k==='PM'?T.cashout:null}:null;
-    try{await DB.doc('entries/'+D.key).update({sales,count,note:D.note||'',text,ownerEdit:{at:Date.now()}});OED=null;render(true)}
+    if(D.ownerMade&&!D.forStaff){if(m){m.className='sm bad';m.textContent='Choose the cashier on duty first.'}b.disabled=false;return}
+    try{
+      if(D.isNew){const ex=await DB.doc('entries/'+D.key).get();if(ex.exists){if(m){m.className='sm bad';m.textContent='A cashier just saved this shift — cancel and edit theirs instead.'}b.disabled=false;return}
+        await DB.doc('entries/'+D.key).set({date:cur,shift:D.k,staffId:ME,staffName:'Owner',forStaff:D.forStaff,sales,count,note:D.note||'',text,at:Date.now(),ownerEdit:{at:Date.now(),created:true}})}
+      else await DB.doc('entries/'+D.key).update({sales,count,note:D.note||'',text,...(D.ownerMade?{forStaff:D.forStaff}:{}),ownerEdit:{at:Date.now()}});
+      OED=null;render(true)}
     catch(e){if(m){m.className='sm bad';m.textContent='Couldn\u2019t save: '+(e?.message||'try again')}b.disabled=false}
   },
   async delEntry(b){
