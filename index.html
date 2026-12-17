@@ -116,6 +116,7 @@ pre.rep{background:var(--okf);border:1px solid var(--line);padding:14px;border-r
 .zdrop img{width:100%;max-height:360px;object-fit:contain;display:block}
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .vh:focus-visible+*,.zs:focus-within .zdrop{outline:2px solid var(--acc)}
+.bigchip{font-size:15px;padding:6px 14px}
 .miss{background:var(--badf);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;margin:8px 0}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
@@ -431,7 +432,12 @@ function updEntry(){
   const fl=num(D.floatIn)||0,hasCash=num(D.sales.cash)!=null;
   const s=r2(CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0)-(hasCash?fl:0)),t=num(D.sales.pos);
   const how=hasCash?` (cash minus the ${peso(fl)} starting cash)`:'';
-  $('#sSum').innerHTML=t!=null&&Math.abs(t-s)>tol()?`<span class="warn">The payment modes add up to ${h(peso(s))}${h(how)}, not ${h(peso(t))}.</span>`:`<span class="mut">Payment modes add up to ${h(peso(s))}${h(how)}.</span>`;
+  const any=CH.some(c=>num(D.sales[c.k])!=null);
+  let badge;
+  if(!any||t==null)badge=`<span class="chip wait">${t==null?'Enter Total Payment to check':'Enter the payment amounts'}</span>`;
+  else{const df=r2(s-t);badge=Math.abs(df)<=tol()?`<span class="chip ok bigchip">✓ Balanced</span>`:df<0?`<span class="chip bad bigchip">Short ${h(peso(-df))}</span>`:`<span class="chip warn bigchip">Over ${h(peso(df))}</span>`}
+  const expl=t!=null&&any&&Math.abs(r2(s-t))>tol()?`<div class="sm" style="margin-top:6px">Payment modes add up to <b>${h(peso(s))}</b>${h(how)}, but Total Payment is <b>${h(peso(t))}</b>. Check each amount against the POS.</div>`:`<div class="sm mut" style="margin-top:6px">Payment modes add up to ${h(peso(s))}${h(how)}.</div>`;
+  $('#sSum').innerHTML=`<div class="row"><span class="sm" style="font-weight:800">Status:</span>${badge}</div>${expl}`;
   $('#rep').textContent=reportText(D);
 }
 
