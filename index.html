@@ -117,9 +117,16 @@ pre.rep{background:var(--okf);border:1px solid var(--line);padding:14px;border-r
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .vh:focus-visible+*,.zs:focus-within .zdrop{outline:2px solid var(--acc)}
 .bigchip{font-size:15px;padding:6px 14px}
+#modal{display:none;position:fixed;inset:0;background:rgba(30,15,20,.45);z-index:50;place-items:center;padding:16px}
+.mbox{background:var(--card);border-radius:16px;border-top:4px solid var(--pink);padding:18px 20px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.mchips{display:flex;flex-wrap:wrap;gap:5px}
+.mchip{border:0;min-height:30px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.mchip.ok{background:var(--okf)}.mchip.bad{background:var(--badf)}.mchip.warn{background:var(--warnf)}.mchip.wait{background:var(--waitf);color:var(--mut)}
+.mtab td{padding:10px 8px;vertical-align:top}.mtab .gap td{padding:6px 8px;color:var(--mut);font-size:13px;background:var(--soft)}
 .miss{background:var(--badf);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;margin:8px 0}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
+<div id="modal"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -349,7 +356,7 @@ function startData(){
   SB.channel('cashup').on('postgres_changes',{event:'*',schema:'public'},p=>reloadSoon(p.table)).subscribe();
 }
 function signIn(role,sess){SHIFT=shiftOf();ROLE=role;SESS=sess;loginErr='';last=Date.now();location.hash=role==='owner'?'overview':'entry';startData();render(true)}
-function signOut(msg){OED=null;if(SB){SB.removeAllChannels();SB.auth.signOut().catch(()=>{})}subbed=false;DAYS={};VER={};ENT={};STAFF=null;ROLE=null;SESS=null;loginErr=msg||'';asStaff=false;setOwnerPw=false;for(const k in draft)delete draft[k];for(const k in posDraft)delete posDraft[k];imp=null;history.replaceState(null,'',location.pathname+location.search);render(true)}
+function signOut(msg){OED=null;closeDetail();if(SB){SB.removeAllChannels();SB.auth.signOut().catch(()=>{})}subbed=false;DAYS={};VER={};ENT={};STAFF=null;ROLE=null;SESS=null;loginErr=msg||'';asStaff=false;setOwnerPw=false;for(const k in draft)delete draft[k];for(const k in posDraft)delete posDraft[k];imp=null;history.replaceState(null,'',location.pathname+location.search);render(true)}
 $('#out').onclick=()=>signOut();
 let last=Date.now();
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{last=Date.now()},{capture:true,passive:true}));
@@ -520,7 +527,7 @@ function vDay(){
     <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}</td><td class="n"><b>${h(peso(r.stf))}</b></td><td>${chip(r.ps,r.pd)}</td>
     <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td>
     <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
-    <td>${chip(r.st,r.diff)}</td></tr>`).join('');
+    <td><button class="mchip ${CLS[r.st]}" data-det="${cur}|${r.k}" style="font-size:13px">${r.st==='ok'?'✓ ':''}${h(LBL[r.st])}${(r.st==='short'||r.st==='over')&&r.diff!=null?' '+h(sgn(r.diff)):''} ›</button></td></tr>`).join('');
   const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
   const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
     if(OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
@@ -562,13 +569,21 @@ function parseGrab(wb){
   const H=(tr[0]||[]).map(x=>String(x).trim());const ix=n=>H.indexOf(n);
   const cC=ix('Created On'),cT=ix('Type'),cCat=ix('Category'),cS=ix('Status'),cN=ix('Net Sales');
   if([cC,cT,cCat,cS,cN].some(i=>i<0))throw new Error('this Grab report is missing the usual columns (Created On, Type, Category, Status, Net Sales)');
-  const D={};
+  const D={};const cA=ix('Amount'),cDisc=ix('Discount (Merchant-Funded)'),cMDR=ix('Net MDR');
+  const comm=['Order commission','Delivery Commission','Channel Commission','Step-up commission'].map(ix).filter(i=>i>=0);
+  const day=d=>D[d]||={date:d,grab:0,gterm:0,nGrab:0,nTerm:0,gd:{ov:0,disc:0,adj:0,comm:0,cancel:0},td:{mdr:0,failN:0,failAmt:0}};
   for(const r of tr.slice(1)){
-    if(String(r[cS]).trim().toLowerCase()!=='completed')continue;
-    if(!['payment','refund'].includes(String(r[cCat]).trim().toLowerCase()))continue;
-    const t=String(r[cT]).trim().toLowerCase();const k=t==='grabfood'?'grab':t==='grabpay'?'gterm':null;if(!k)continue;
-    const a=num(r[cN]);const d=grabDate(r[cC]);if(a==null||!d)continue;
-    const o=(D[d]||={date:d,grab:0,gterm:0,nGrab:0,nTerm:0});o[k]=r2(o[k]+a);if(k==='grab')o.nGrab++;else o.nTerm++;
+    const st=String(r[cS]).trim().toLowerCase(),cat=String(r[cCat]).trim().toLowerCase(),t=String(r[cT]).trim().toLowerCase();
+    const k=t==='grabfood'?'grab':t==='grabpay'?'gterm':null;if(!k)continue;const d=grabDate(r[cC]);if(!d)continue;
+    if(k==='grab'&&st==='cancelled'){day(d).gd.cancel++;continue}
+    if(k==='gterm'&&st==='failed'){const o=day(d);o.td.failN++;o.td.failAmt=r2(o.td.failAmt+(num(r[cN])||0));continue}
+    if(st!=='completed')continue;
+    if(k==='grab'&&cat==='adjustment'){const o=day(d);o.gd.adj=r2(o.gd.adj+(num(r[cA])||0));continue}
+    if(!['payment','refund'].includes(cat))continue;
+    const a=num(r[cN]);if(a==null)continue;
+    const o=day(d);o[k]=r2(o[k]+a);
+    if(k==='grab'){o.nGrab++;o.gd.ov=r2(o.gd.ov+(num(r[cA])||0));o.gd.disc=r2(o.gd.disc+(num(r[cDisc])||0));for(const i of comm)o.gd.comm=r2(o.gd.comm+(num(r[i])||0))}
+    else{o.nTerm++;o.td.mdr=r2(o.td.mdr+(num(r[cMDR])||0))}
   }
   const sm=XLSX.utils.sheet_to_json(wb.Sheets.Summary,{header:1,raw:true,defval:''});
   const after=label=>{const i=sm.findIndex(r=>r.some(x=>String(x).trim()===label));if(i<0)return null;for(let j=i+1;j<Math.min(i+4,sm.length);j++){const c=sm[j].findIndex(x=>String(x).trim()==='Net Sales');if(c>=0)return num(sm[j+1]?.[c])}return null};
@@ -637,6 +652,34 @@ function renderImp(){
       <p class="help">If GCash or Grab amounts here are after fees, set those fee percentages in <a href="#settings">Settings</a>.</p></div>`:''}`;
 }
 
+/* ---------- Detail popup ---------- */
+function showDetail(date,k){
+  const C=calc(date),r=C.rows.find(x=>x.k===k);if(!r)return;const act=(C.d.actual||{})[k]||{},dt=act.detail;
+  const line=(l,v,cls='')=>`<div><span>${l}</span><span class="n ${cls}">${v}</span></div>`;
+  let body=`<div class="lines">${line('POS says (Z Reading)',h(peso(r.exp)))}${line('AM typed (reference)',h(peso(r.per.AM)),'mut')}${line('PM typed',h(peso(r.stf)))}</div>
+  <p class="sm">Did PM type it right? ${chip(r.ps,r.pd)}</p>
+  <div class="lines" style="margin-top:10px">${r.fee?line(`Should receive (after ${h(r.fee)}% fee)`,h(peso(r.net))):line('Should receive',h(peso(r.net)))}
+  ${r.zNote?`<div><span class="sm mut">${h(r.zNote)}</span><span></span></div>`:''}
+  ${line('Actually received',h(peso(r.a)))}${r.src?`<div><span class="sm mut">${h(r.src)}</span><span></span></div>`:''}
+  ${line('Difference',`${h(sgn(r.diff))}`,r.st==='short'?'bad':r.st==='over'?'warn':'')}</div>
+  <p class="sm">Is the money there? ${chip(r.st,r.diff)}</p>`;
+  if(k==='grab'&&dt){const net=r2(dt.ov+dt.disc);
+    body+=`<h3 style="margin:16px 0 6px;font-size:16px;color:var(--acc)">Grab\u2019s breakdown</h3><div class="lines">
+      ${line(`Order value (${dt.n} orders)`,h(peso(dt.ov)))}${line('− Discounts you funded',h(peso(Math.abs(dt.disc))))}${line('= Net Sales (used above)',`<b>${h(peso(net))}</b>`)}
+      ${line('Adjustments / compensation (not in Net Sales)',h(peso(dt.adj)),'mut')}${line('Grab commission (taken at payout)',h(peso(Math.abs(dt.comm))),'mut')}${dt.cancel?line('Cancelled orders',dt.cancel,'mut'):''}</div>`;
+    if(r.exp!=null){const vOV=r2(r.exp-dt.ov),vNet=r2(r.exp-net);
+      body+=`<h3 style="margin:16px 0 6px;font-size:16px;color:var(--acc)">Where the gap may come from</h3><div class="lines">
+      ${line('POS vs Grab order value (before discounts)',h(sgn(vOV)),Math.abs(vOV)<=tol()?'ok':'')}${line('POS vs Grab Net Sales (after discounts)',h(sgn(vNet)),Math.abs(vNet)<=tol()?'ok':'')}</div>
+      <p class="sm mut">${Math.abs(vOV)<=tol()?'The POS matches Grab\u2019s order value, so the gap is the discounts you funded — the POS records GrabFood before those discounts.':Math.abs(vNet)<=tol()?'The POS matches Grab\u2019s Net Sales.':'Neither matches exactly. Usual causes: a discount or promo entered differently in the POS, an order rung up in the POS but cancelled in Grab (or the reverse), or an order punched under the wrong payment mode.'}</p>`}}
+  if(k==='gterm'&&dt){body+=`<h3 style="margin:16px 0 6px;font-size:16px;color:var(--acc)">Grab Terminal breakdown</h3><div class="lines">
+    ${line(`Completed payments (${dt.n})`,h(peso(r.a)))}${line('Card/QR fee (MDR, taken at payout)',h(peso(Math.abs(dt.mdr))),'mut')}${dt.failN?line(`Failed payments left out (${dt.failN})`,h(peso(dt.failAmt)),'mut'):''}</div>`}
+  if(k==='cash'){const pm=C.pm.c;if(pm)body+=`<p class="sm mut">Drawer: counted ${h(peso(pm.total))} − Opening Fund ${h(peso(+pm.floatIn||0))} = ${h(peso(r.a))} received.</p>`}
+  const m=$('#modal');m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-label="${h(r.n)} details"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0;color:var(--acc)">${h(r.n)} · ${h(nice(date))}</h3><button data-close aria-label="Close">✕</button></div>${body}
+    <div class="row" style="margin-top:14px"><button class="pri" data-openday="${date}">Open day breakdown</button></div></div>`;
+  m.style.display='grid';m.querySelector('[data-close]').focus();
+}
+function closeDetail(){if(!$('#modal'))return;const m=$('#modal');m.style.display='none';m.innerHTML=''}
+
 /* ---------- Owner: Overview ---------- */
 function dayStatus(C){
   if(!C.has)return{cls:'wait',t:'No data',kind:'none'};
@@ -671,26 +714,29 @@ function vOverview(){
 }
 
 /* ---------- Owner: History ---------- */
+const SHORT={cash:'Cash',gcash:'GCash',grab:'GrabFood',panda:'Panda',gterm:'Grab Term.',bank:'Bank'};
+function moneyChips(d,C){return `<div class="mchips">${C.rows.map(r=>{if(r.st==='none')return '';const v=r.st==='ok'?'✓':r.st==='wait'?'…':r.st==='nopos'?'?':sgn(r.diff);return `<button class="mchip ${CLS[r.st]}" data-det="${d}|${r.k}">${h(SHORT[r.k])} ${h(v)}</button>`}).join('')||'<span class="mut sm">—</span>'}</div>`}
 function vHistory(){
   const m=month||cur.slice(0,7);const [y,mo]=m.split('-').map(Number);const lastD=new Date(y,mo,0).getDate();
-  const end=m===today().slice(0,7)?+today().slice(8):lastD;
+  const end=m===today().slice(0,7)?+today().slice(8):m>today().slice(0,7)?0:lastD;
   const ds=[];for(let i=end;i>=1;i--)ds.push(`${m}-${String(i).padStart(2,'0')}`);
-  let pos=0,got=0,unc=0,uncN=0,unv=0,badN=0,miss=0;
-  const rows=ds.map(d=>{const C=calc(d);
-    if(C.has){pos+=C.posT??C.posSum;got+=C.got;if(C.issues)badN++}
-    miss+=C.missingShifts.length;
-    for(const sh of C.shifts){if(sh.cashout!=null&&!sh.v.collected){unc+=sh.cashout;uncN++}if(sh.cashout!=null&&sh.oc==null)unv++}
-    const sc=sh=>!sh.e?'<td><span class="bad">—</span></td>':`<td>${h(whoE(sh.e))}${sh.missing.length?`<div class="sm bad">Missing ${h(sh.missing.length)}</div>`:''}</td>`;
-    const cell=r=>r.st==='none'?'<td class="mut">—</td>':`<td class="n ${CLS[r.st]}">${r.st==='ok'?'✓':r.st==='wait'?'…':r.st==='nopos'?'?':h(sgn(r.diff))}</td>`;
-    const sv=!C.pm.e?'<span class="bad">No PM entry</span>':!C.hasPos?'<span class="mut">No Z</span>':C.staffIssues?`<span class="bad">${C.staffIssues} off</span>`:'<span class="ok">✓</span>';
-    const ownBad=C.shifts.filter(sh=>bad(sh.ownSt)).length,ownOk=C.shifts.filter(sh=>sh.ownSt==='ok').length;
-    return `<tr class="click" data-go="${d}"><td><b>${h(pY(d).toLocaleDateString('en-PH',{weekday:'short',day:'numeric'}))}</b></td>${C.shifts.map(sc).join('')}<td class="n">${C.hasPos?h(peso(C.posT??C.posSum)):'—'}</td><td>${sv}</td>${C.rows.map(cell).join('')}
-    <td class="n">${h(peso(C.cashout))}</td><td>${C.cashoutN?(C.collectedN?'<span class="ok">✓ Yes</span>':'<span class="warn">Not yet</span>'):''}</td><td>${!C.cashoutN?'':ownBad?`<span class="chip bad">${ownBad} off</span>`:ownOk===C.cashoutN?'<span class="chip ok">✓ Match</span>':`<span class="chip wait">${ownOk}/${C.cashoutN}</span>`}</td></tr>`}).join('');
+  let pos=0,got=0,unc=0,uncN=0,unv=0,badN=0,miss=0;const out=[];let gap=[];
+  const flush=()=>{if(!gap.length)return;const a=gap[gap.length-1],b=gap[0];out.push(`<tr class="gap"><td colspan="6">${h(pY(a).toLocaleDateString('en-PH',{month:'short',day:'numeric'}))}${a!==b?' – '+h(pY(b).toLocaleDateString('en-PH',{day:'numeric'})):''} · no entries</td></tr>`);gap=[]};
+  for(const d of ds){const C=calc(d);
+    if(!C.has){gap.push(d);miss++;continue}flush();
+    pos+=C.posT??C.posSum;got+=C.got;if(C.issues)badN++;if(!C.pm.e)miss++;
+    const pm=C.pm;if(pm.cashout!=null&&!pm.v.collected){unc+=pm.cashout;uncN++}if(pm.cashout!=null&&pm.oc==null)unv++;
+    const nm=e=>e?`${h(String(e.forStaff||sname(e.staffId,e.staffName)).split(' ')[0])}${e.forStaff?' <span class="mut" title="entered by owner">✎</span>':''}`:'<span class="bad">—</span>';
+    const sv=!C.pm.e?'<span class="chip bad">No PM</span>':!C.hasPos?'<span class="chip wait">No Z</span>':C.staffIssues?`<span class="chip bad">${C.staffIssues} off</span>`:'<span class="chip ok">✓</span>';
+    const co=pm.cashout==null?'<span class="mut">—</span>':`<b>${h(peso(pm.cashout))}</b><div class="mchips" style="margin-top:4px">${pm.v.collected?'<span class="mchip ok">Collected</span>':'<span class="mchip warn">Not collected</span>'}${pm.oc==null?'<span class="mchip wait">Not counted</span>':`<span class="mchip ${CLS[pm.ownSt]}">${pm.ownSt==='ok'?'✓ Your count':'Count '+h(sgn(pm.own))}</span>`}</div>`;
+    out.push(`<tr class="click" data-go="${d}"><td><b>${h(pY(d).toLocaleDateString('en-PH',{weekday:'short'}))}<br>${pY(d).getDate()}</b></td>
+      <td class="sm">AM ${nm(C.am.e)}<br>PM ${nm(pm.e)}</td><td class="n">${C.hasPos?h(peso(C.posT??C.posSum)):'<span class="mut">—</span>'}</td><td>${sv}</td><td>${moneyChips(d,C)}</td><td class="n">${co}</td></tr>`)}
+  flush();
   return `<section class="verdict"><div class="row" style="justify-content:space-between"><h2>${h(pY(m+'-01').toLocaleDateString('en-PH',{month:'long',year:'numeric'}))}</h2><input type="month" id="mon" value="${m}" style="max-width:200px" aria-label="Month"></div>
-    <div class="figs" style="margin-top:12px"><div><b>${h(peso(r2(pos)))}</b><span>Z Reading sales</span></div><div><b class="${miss?'bad':''}">${miss}</b><span>Missing shift entries</span></div><div><b>${h(peso(r2(got)))}</b><span>Received</span></div>
-    <div><b class="${uncN?'warn':''}">${h(peso(r2(unc)))}</b><span>${uncN} cashout${uncN===1?'':'s'} not collected</span></div><div><b class="${badN?'bad':''}">${badN}</b><span>Days with a mismatch</span></div><div><b>${unv}</b><span>Cashouts without your count</span></div></div></section>
-  <p class="help">Money in: ✓ matches · … waiting for statement · ? no Z Reading · ± short or over. Tap a day to open it.</p>
-  <div class="tcard scroll"><table class="hist stack"><thead><tr><th>Day</th><th>AM</th><th>PM</th><th class="n">Z Reading</th><th>PM vs Z</th>${CH.map(c=>`<th class="n">${h(c.n.replace(' transfer',''))}</th>`).join('')}<th class="n">Cashout</th><th>Collected</th><th>Your count</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="figs" style="margin-top:12px"><div><b>${h(peso(r2(pos)))}</b><span>Z Reading sales</span></div><div><b class="${miss?'bad':''}">${miss}</b><span>Days missing PM entry</span></div><div><b>${h(peso(r2(got)))}</b><span>Received</span></div>
+    <div><b class="${uncN?'warn':''}">${h(peso(r2(unc)))}</b><span>${uncN} cashout${uncN===1?'':'s'} not collected</span></div><div><b class="${badN?'bad':''}">${badN}</b><span>Days with a mismatch</span></div><div><b>${unv}</b><span>Cashouts not counted</span></div></div></section>
+  <p class="help">Tap a coloured badge to see why it\u2019s short or over. Tap anywhere else on a row to open that day. ✓ matches · … waiting for statement · ? no Z Reading · ✎ entered by owner.</p>
+  <div class="tcard"><table class="mtab stack"><thead><tr><th style="width:70px">Day</th><th style="width:120px">Cashiers</th><th class="n" style="width:120px">Z Reading</th><th style="width:80px">PM vs Z</th><th>Money in</th><th class="n" style="width:170px">Cashout</th></tr></thead><tbody>${out.join('')||'<tr><td colspan="6" class="mut">No days yet.</td></tr>'}</tbody></table></div>`;
 }
 
 /* ---------- Owner: Staff accounts ---------- */
@@ -816,7 +862,7 @@ const CMD={
     if(imp?.mode==='grab'){const g=imp.grab.days.filter(x=>!imp.skip[x.date]);if(!g.length)return;b.disabled=true;const msg=$('#impMsg');
       const f=await upload(imp.file,'Grab Merchant report');let n=0;
       for(const x of g){msg.textContent=`Saving ${++n} of ${g.length}…`;
-        try{await saveDay(x.date,{actual:{grab:{amt:x.grab,src:`Grab report · GrabFood Net Sales (${x.nGrab} orders)`,at:Date.now()},gterm:{amt:x.gterm,src:`Grab report · Payments Net Sales (${x.nTerm})`,at:Date.now()}},...(f?{files:{[f.id]:f}}:{})})}catch(e){msg.textContent='Stopped: '+(e.message||e);b.disabled=false;return}}
+        try{await saveDay(x.date,{actual:{grab:{amt:x.grab,src:`Grab report · GrabFood Net Sales (${x.nGrab} orders)`,at:Date.now(),detail:{...x.gd,n:x.nGrab}},gterm:{amt:x.gterm,src:`Grab report · Payments Net Sales (${x.nTerm})`,at:Date.now(),detail:{...x.td,n:x.nTerm}}},...(f?{files:{[f.id]:f}}:{})})}catch(e){msg.textContent='Stopped: '+(e.message||e);b.disabled=false;return}}
       imp.done=`Applied ${g.length} day${g.length>1?'s':''} ✓ — see Day breakdown`;renderImp();return}
     const g=groups().filter(x=>!imp.skip[x.date]);if(!g.length)return;b.disabled=true;const msg=$('#impMsg');
     const f=await upload(imp.file,`${CHN(imp.ch)} statement`);let n=0;
@@ -848,6 +894,7 @@ main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('tr[d
 main.addEventListener('submit',e=>{e.preventDefault();const f=e.target;CMD[f.dataset.cmd]?.(f)});
 main.addEventListener('click',async e=>{
   const a=e.target.closest('a[data-cmd]');if(a){e.preventDefault();CMD[a.dataset.cmd]?.(a);return}
+  const dt=e.target.closest('[data-det]');if(dt){const [d,k]=dt.dataset.det.split('|');showDetail(d,k);return}
   const tr=e.target.closest('tr[data-go]');if(tr){cur=tr.dataset.go;location.hash='day';render(true);return}
   const b=e.target.closest('button');if(!b||b.closest('form'))return;
   if(b.dataset.col){const k=b.dataset.col,v=VER[cur]?.[k]||{};const on=!v.collected;await saveVer(cur,{[k]:{collected:on,collectedAt:on?Date.now():null}}).catch(()=>{});return}
@@ -877,6 +924,8 @@ $('#prev').onclick=()=>{cur=addD(cur,-1);month=null;render(true)};
 $('#next').onclick=()=>{cur=addD(cur,1);month=null;render(true)};
 $('#tday').onclick=()=>{cur=today();month=null;render(true)};
 addEventListener('hashchange',()=>render(true));
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeDetail();const o=e.target.closest('[data-openday]');if(o){cur=o.dataset.openday;closeDetail();location.hash='day';render(true)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').style.display==='grid')closeDetail()});
 {const hr=new Date().getHours();$('#greet').textContent=(hr<12?'Good morning ☀️':hr<18?'Good afternoon ☀️':'Good evening 🌙');$('#sub').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · Daily cash-up'}
 history.replaceState(null,'',location.pathname+location.search);
 render(true);
