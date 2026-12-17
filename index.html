@@ -182,25 +182,27 @@ const bad=x=>x==='short'||x==='over';
 function calc(date){
   const d=DAYS[date]||{},V=VER[date]||{},pos=d.pos||{},act=d.actual||{};
   const S=shiftsFor(date);
-  const PI=num(pos.payin),WD=num(pos.withdraw),DM=PI!=null||WD!=null;
+  const PI=num(pos.payin),WD=num(pos.withdraw);
   const shifts=SH.map(k=>{
     const e=S[k],c=e?.count||null,v=V[k]||{};
-    const cs=c?r2((+c.total||0)-(+c.floatIn||0)+(DM?0:(+c.payouts||0))):null;
+    const cs=c?r2((+c.total||0)-(+c.floatIn||0)-(+c.payIn||0)+(+c.payouts||0)):null;
     const fl=c?(+c.floatIn||0):(+CFG.float||0);const ceRaw=num(e?.sales?.cash);const ce=ceRaw==null?null:r2(ceRaw-fl);const cashChk=cs==null||ce==null?null:r2(cs-ce);
     const cashout=c&&k==='PM'?+c.cashout:null,oc=num(v.ownerCount),own=cashout==null||oc==null?null:r2(oc-cashout);
     const ownSt=own==null?(v.collected&&cashout!=null?'wait':'none'):Math.abs(own)<=tol()?'ok':own<0?'short':'over';
     return{k,e,c,v,cs,ce,ceRaw,fl,cashChk,cashout,oc,own,ownSt,missing:missingOf(e)};
   });
+  const pmC=shifts[1].c;const PIe=PI!=null?PI:(+pmC?.payIn||0),WDe=WD!=null?WD:(+pmC?.payouts||0);
+  const PIsrc=PI!=null?'Z':'PM',WDsrc=WD!=null?'Z':'PM';
   const sumS=f=>{const vals=shifts.map(f).filter(x=>x!=null);return vals.length?r2(vals.reduce((a,b)=>a+b,0)):null};
   const rows=CH.map(ch=>{
-    const exp=num(pos[ch.k]);const expC=ch.k==='cash'&&DM&&exp!=null?r2(exp+(PI||0)-(WD||0)):exp;const per={};for(const sh of shifts)per[sh.k]=ch.k==='cash'?sh.ce:num(sh.e?.sales?.[ch.k]);
+    const exp=num(pos[ch.k]);const expC=ch.k==='cash'&&exp!=null?r2(exp+PIe-WDe):exp;const per={};for(const sh of shifts)per[sh.k]=ch.k==='cash'?sh.ce:num(sh.e?.sales?.[ch.k]);
     const stf=per.PM;
     const fee=ch.k==='cash'?0:(+CFG.fee?.[ch.k]||0);const net=expC==null?null:r2(expC*(1-fee/100));
     let a=null,src='';
-    if(ch.k==='cash'){const pc=shifts[1].c;a=shifts[1].cs;if(a!=null)src=`Drawer ${peso(+pc.total||0)} − ${peso(+pc.floatIn||0)} float${!DM&&+pc.payouts?` + ${peso(+pc.payouts)} paid out`:''}`}
+    if(ch.k==='cash'){const pc=pmC;if(pc){a=r2((+pc.total||0)-(+pc.floatIn||0));src=`Drawer ${peso(+pc.total||0)} − ${peso(+pc.floatIn||0)} float`}}
     else if(act[ch.k]&&act[ch.k].amt!=null){a=+act[ch.k].amt;src=act[ch.k].src||'Manual entry'}
-    const zNote=ch.k==='cash'&&DM&&exp!=null?`sales ${peso(exp)}${PI?` + pay in ${peso(PI)}`:''}${WD?` − withdrawal ${peso(WD)}`:''}`:'';
-    return{...ch,exp,expC,zNote,per,stf,fee,net,a,src,...status(net,a),...cmpPS(expC,stf)};
+    const zNote=ch.k==='cash'&&exp!=null&&(PIe||WDe)?`sales ${peso(exp)}${PIe?` + pay in ${peso(PIe)}${PIsrc==='PM'?' (PM)':''}`:''}${WDe?` − ${WDsrc==='Z'?'withdrawal':'paid out (PM)'} ${peso(WDe)}`:''}`:'';
+    return{...ch,exp,expC,zNote,per,stf,fee,net,a,src,...status(net,a),...cmpPS(exp,stf)};
   });
   const perT={};for(const sh of shifts)perT[sh.k]=num(sh.e?.sales?.pos);
   const posT=num(pos.total),stfT=perT.PM;const tot=cmpPS(posT,stfT);
@@ -358,7 +360,7 @@ function getDraft(){
   const key=entryId(),saved=ENT[key];
   if(!draft[key]||(!draft[key].dirty&&saved&&draft[key].savedAt!==saved.at)){
     const c=saved?.count;const amLeave=SHIFT==='PM'?ENT[`${cur}--AM`]?.count?.floatIn:null;
-    draft[key]={sales:{...(saved?.sales||{})},d:{...(c?.d||{})},coins:c?.coins??'',floatIn:c?.floatIn??(amLeave??(+CFG.float||0)),payouts:c?.payouts??'',payNote:c?.payNote||'',leave:c?.leave??(+CFG.float||0),note:saved?.note||'',savedAt:saved?.at,dirty:false};
+    draft[key]={sales:{...(saved?.sales||{})},d:{...(c?.d||{})},coins:c?.coins??'',floatIn:c?.floatIn??(amLeave??(+CFG.float||0)),payouts:c?.payouts??'',payIn:c?.payIn??'',payNote:c?.payNote||'',leave:c?.leave??(+CFG.float||0),note:saved?.note||'',savedAt:saved?.at,dirty:false};
   }
   return draft[key];
 }
@@ -368,6 +370,7 @@ function reportText(D){
   const T=countTotals(D);const L=[repLabel()];
   for(const dn of DEN){const a=dn*(+D.d[dn]||0);if(a||[1000,500,100,50].includes(dn))L.push(`${dn}:${a||' x'}`)}
   L.push(`c: ${num(D.coins)||' x'}`);
+  if(num(D.payIn))L.push(`PAY IN: ${num(D.payIn).toLocaleString('en-PH')}`);
   if(num(D.payouts))L.push(`PAID OUT: ${num(D.payouts).toLocaleString('en-PH')}${D.payNote?' ('+D.payNote+')':''}`);
   L.push(`TOTAL: ${T.total.toLocaleString('en-PH')}`);if(SHIFT==='PM')L.push(`TOTAL CASHOUT: ${T.cashout.toLocaleString('en-PH')}`);
   return L.join('\n');
@@ -378,7 +381,7 @@ function entryCard(k){
   const c=e.count,mine=e.staffId===SESS?.id;
   return `<div class="card"><h3>${k} shift · ${h(sname(e.staffId,e.staffName))}${mine?' (you)':''}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}${mine?'':' · view only'}</p>
   <div class="lines">${CH.map(ch=>`<div><span>${h(ch.n)}</span><span class="n">${h(peso(num(e.sales?.[ch.k])))}</span></div>`).join('')}
-  <div><span>Total Payments</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
+  <div><span>Total Payment</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
   ${c?`<p class="sm" style="margin:10px 0 0">Drawer counted <b>${h(peso(c.total))}</b>${k==='PM'&&c.cashout!=null?` · cashout <b>${h(peso(c.cashout))}</b>`:''}</p>`:''}
   ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details></div>`;
 }
@@ -395,7 +398,7 @@ function vEntry(){
   <div class="grid" style="margin-top:0">
   <div class="card"><h3>1 · ${SHIFT==='PM'?'Whole-day sales at closing':'AM sales so far'}</h3><div class="f2">
     ${CH.map(ch=>`<div><label for="s_${ch.k}">${ch.k==='cash'?`Cash (including ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`:h(ch.n)}</label><input id="s_${ch.k}" inputmode="decimal" data-sf="${ch.k}" value="${h(D.sales[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
-    <div><label for="s_pos">Total Payments${SHIFT==='PM'?' (whole day)':''}</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
+    <div><label for="s_pos">Total Payment (excluding ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)${SHIFT==='PM'?' · whole day':''}</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
     <p id="sSum" class="sm"></p></div>
   <div class="card"><h3>2 · Cash count at end of ${SHIFT}</h3>
     <div class="den">${DEN.map(dn=>`<b>₱${dn}</b><input inputmode="numeric" data-den="${dn}" value="${h(D.d[dn]??'')}" placeholder="pcs" aria-label="Number of ₱${dn} bills"><span class="n" id="a${dn}"></span>`).join('')}
@@ -403,6 +406,7 @@ function vEntry(){
     <div class="f2" style="margin-top:14px">
       <div><label for="cfF">Opening float (start of day)</label><input id="cfF" inputmode="decimal" data-cf="floatIn" value="${h(D.floatIn)}"></div>
       ${SHIFT==='PM'?`<div><label for="cfL">Leave for tomorrow</label><input id="cfL" inputmode="decimal" data-cf="leave" value="${h(D.leave)}"></div>`:''}
+      <div><label for="cfI">Pay In (cash added to the drawer)</label><input id="cfI" inputmode="decimal" data-cf="payIn" value="${h(D.payIn??'')}" placeholder="0"></div>
       <div><label for="cfP">Cash paid out ${SHIFT==='PM'?'today (whole day)':'so far'}</label><input id="cfP" inputmode="decimal" data-cf="payouts" value="${h(D.payouts)}" placeholder="0"></div>
       <div><label for="cfN">Paid out for</label><input id="cfN" data-cf="payNote" value="${h(D.payNote)}" placeholder="e.g. ice, milk"></div></div>
     <div class="lines" style="margin-top:14px"><div><span>Total counted</span><b class="n" id="cTot"></b></div><div><span>Cash sales by count</span><span class="n" id="cSales"></span></div>${SHIFT==='PM'?'<div><span>Total cashout</span><b class="n" id="cOut"></b></div>':''}</div>
@@ -421,7 +425,7 @@ function updEntry(){
   for(const dn of DEN){const a=dn*(+D.d[dn]||0);$('#a'+dn).textContent=a?peso(a):''}
   $('#acoins').textContent=num(D.coins)?peso(num(D.coins)):'';
   const T=countTotals(D);$('#cTot').textContent=peso(T.total);const co=$('#cOut');if(co){co.textContent=peso(T.cashout);co.className='n'+(T.cashout<0?' bad':'')}
-  const cs=r2(T.total-(num(D.floatIn)||0)+(num(D.payouts)||0));$('#cSales').textContent=peso(cs);
+  const cs=r2(T.total-(num(D.floatIn)||0)-(num(D.payIn)||0)+(num(D.payouts)||0));$('#cSales').textContent=peso(cs);
   const ec=num(D.sales.cash)==null?null:r2(num(D.sales.cash)-(num(D.floatIn)||0));
   $('#cChk').innerHTML=ec==null?'':Math.abs(cs-ec)<=tol()?`<span class="ok">✓ Matches the cash you typed.</span>`:`<span class="warn">The drawer count doesn’t match the cash you typed (${h(sgn(r2(cs-ec)))}). Please recount or check.</span>`;
   const fl=num(D.floatIn)||0,hasCash=num(D.sales.cash)!=null;
@@ -465,9 +469,9 @@ function editCard(k){
   const inp=(id,lbl,val)=>`<div><label for="oe_${id}">${lbl}</label><input id="oe_${id}" inputmode="decimal" data-oe="${id}" value="${h(val??'')}"></div>`;
   return `<div class="card" style="border-top-color:var(--warn)"><h3>Editing ${k} entry · ${h(sname(D.staffId,D.staffName))}</h3>
   <p class="sm mut" style="margin-top:-8px">Your changes will be marked \u201cedited by owner\u201d.</p>
-  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos','Total Payments',D.sales.pos)}</div>
+  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos',`Total Payment (excluding ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`,D.sales.pos)}</div>
   <label style="margin-top:14px">Cash count (pieces)</label><div class="f2">${DEN.map(dn=>`<div><label for="oe_d${dn}">₱${dn}</label><input id="oe_d${dn}" inputmode="numeric" data-oe="d${dn}" value="${h(D.d[dn]||'')}"></div>`).join('')}${inp('coins','Coins (amount)',D.coins)}</div>
-  <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
+  <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payIn','Pay In',D.payIn)}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
   <div><label for="oe_note" style="margin-top:12px">Note</label><input id="oe_note" data-oe="note" value="${h(D.note||'')}"></div>
   <p class="sm" style="margin-top:12px">Counted <b id="oeTot">${h(peso(T.total))}</b>${k==='PM'?` · cashout <b id="oeOut">${h(peso(T.cashout))}</b>`:''}</p>
   <div class="row" style="margin-top:10px"><button class="pri" data-cmd="oeSave">Save changes</button><button data-cmd="oeCancel">Cancel</button><span id="oeMsg" class="sm"></span></div></div>`;
@@ -489,8 +493,8 @@ function vDay(){
   if(C.amCashOff)banners.push(`AM shift · drawer count is ${sgn(C.am.cashChk)} vs the cash sales AM entered (for reference)`);
   const pc=v=>`<td class="n">${h(peso(v))}</td>`;
   const rows=C.rows.map(r=>`<tr><td><b>${h(r.n)}</b>${r.s?` <span class="mut sm">${h(r.s)}</span>`:''}</td>
-    <td class="n">${h(peso(r.expC))}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
-    <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}</td>
+    <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
+    <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td>
     <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
     <td>${chip(r.st,r.diff)}</td></tr>`).join('');
   const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
@@ -501,6 +505,7 @@ function vDay(){
     ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
     ${c?`<div class="lines"><div><span>Counted in drawer</span><b class="n">${h(peso(c.total))}</b></div>
       <div><span>Less opening float</span><span class="n">−${h(peso(+c.floatIn||0))}</span></div>
+      ${+c.payIn?`<div><span>Less pay in</span><span class="n">−${h(peso(+c.payIn))}</span></div>`:''}
       <div><span>Plus cash paid out${c.payNote?' ('+h(c.payNote)+')':''}</span><span class="n">+${h(peso(+c.payouts||0))}</span></div>
       <div><span>Cash sales by count</span><span class="n">${h(peso(sh.cs))}</span></div></div>
       ${sh.cashChk!=null?(Math.abs(sh.cashChk)<=tol()?`<p class="sm ok">✓ Matches the cash sales they entered</p>`:`<p class="sm bad">Count is ${h(sgn(sh.cashChk))} vs the cash they typed (${h(peso(sh.ceRaw))} − ${h(peso(sh.fl))} starting cash)</p>`):''}
@@ -515,7 +520,7 @@ function vDay(){
   <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
   ${banners.map(b=>`<p class="miss">${h(b)}</p>`).join('')}
   <div class="tcard scroll"><table class="rec stack"><thead><tr><th>Payment mode</th><th class="n">POS says (Z Reading)</th><th class="n">AM typed (reference)</th><th class="n">PM typed</th><th>Did PM type it right?</th><th class="n">Should receive</th><th class="n">Actually received</th><th>Is the money there?</th></tr></thead><tbody>${rows}
-  <tr class="tot"><td>Total Payments</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
+  <tr class="tot"><td>Total Payment</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
   <p class="help"><b>Did PM type it right?</b> compares what the PM cashier typed with your Z Reading — a mismatch is usually a typing mistake. <b>Is the money there?</b> compares the money actually in the drawer or account with what the POS says — a mismatch here means money is short or over. POS figures come from your <a href="#pos">Z Reading</a>. Type bank and app payouts in Actually received and press Tab, or use <a href="#import">imports</a>.</p>
   <div class="grid">${C.shifts.map(shiftCard).join('')}
     <div class="card"><h3>Files</h3>${files.length?`<div class="files">${files.map(f=>`<a href="${h(signed(f.id)||'#')}" target="_blank" rel="noopener">${h(f.name)}</a><span class="sm mut">${h(f.kind)} · ${h(tm(f.at))}</span>`).join('')}</div>`:'<p class="mut">No files uploaded.</p>'}</div>
@@ -685,7 +690,7 @@ const CMD={
     const D=getDraft();const T=countTotals(D);b.disabled=true;$('#saveMsg').textContent='Saving…';
     try{const ex=await DB.doc('entries/'+entryId()).get();if(ex.exists&&ex.data().staffId!==SESS.id){$('#saveMsg').textContent=`Not saved — ${sname(ex.data().staffId,ex.data().staffName)} already entered the ${SHIFT} shift.`;render(true);return}const d={};for(const dn of DEN)d[dn]=+D.d[dn]||0;const at=Date.now();const sales={};for(const k of [...CH.map(c=>c.k),'pos'])sales[k]=num(D.sales[k]);
       const anyCount=T.total>0;
-      const rec={date:cur,shift:SHIFT,staffId:SESS.id,staffName:SESS.name,sales,count:anyCount?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:SHIFT==='PM'?(num(D.leave)||0):null,total:T.total,cashout:SHIFT==='PM'?T.cashout:null}:null,note:D.note||'',text:reportText(D),at,acct:ME||null};
+      const rec={date:cur,shift:SHIFT,staffId:SESS.id,staffName:SESS.name,sales,count:anyCount?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payIn:num(D.payIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:SHIFT==='PM'?(num(D.leave)||0):null,total:T.total,cashout:SHIFT==='PM'?T.cashout:null}:null,note:D.note||'',text:reportText(D),at,acct:ME||null};
       await DB.doc('entries/'+entryId()).set(rec);D.dirty=false;D.savedAt=at;$('#saveMsg').textContent='Saved ✓ '+tm(at);
     }catch(e){$('#saveMsg').textContent='Not saved — '+(e?.code==='invalid_argument'?'this device’s account can’t save. Ask the owner.':(e?.message||'try again'))}finally{b.disabled=false}
   },
@@ -702,13 +707,13 @@ const CMD={
     finally{const bb=main.querySelector('[data-cmd=saveZ]');if(bb)bb.disabled=false}
   },
   editEntry(b){const k=b.dataset.k,e=ENT[`${cur}--${k}`];if(!e)return;const c=e.count||{};
-    OED={key:`${cur}--${k}`,k,staffId:e.staffId,staffName:e.staffName,sales:{...(e.sales||{})},d:{...(c.d||{})},coins:c.coins??'',floatIn:c.floatIn??(+CFG.float||0),leave:c.leave??(+CFG.float||0),payouts:c.payouts??'',payNote:c.payNote||'',note:e.note||''};render(true)},
+    OED={key:`${cur}--${k}`,k,staffId:e.staffId,staffName:e.staffName,sales:{...(e.sales||{})},d:{...(c.d||{})},coins:c.coins??'',floatIn:c.floatIn??(+CFG.float||0),leave:c.leave??(+CFG.float||0),payouts:c.payouts??'',payIn:c.payIn??'',payNote:c.payNote||'',note:e.note||''};render(true)},
   oeCancel(){OED=null;render(true)},
   async oeSave(b){
     const D=OED;if(!D)return;b.disabled=true;const m=$('#oeMsg');
     const prev=SHIFT;SHIFT=D.k;const T=countTotals(D);const text=reportText(D);SHIFT=prev;
     const d={};for(const dn of DEN)d[dn]=+D.d[dn]||0;const sales={};for(const k of [...CH.map(c=>c.k),'pos'])sales[k]=num(D.sales[k]);
-    const count=T.total>0?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:D.k==='PM'?(num(D.leave)||0):null,total:T.total,cashout:D.k==='PM'?T.cashout:null}:null;
+    const count=T.total>0?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payIn:num(D.payIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:D.k==='PM'?(num(D.leave)||0):null,total:T.total,cashout:D.k==='PM'?T.cashout:null}:null;
     try{await DB.doc('entries/'+D.key).update({sales,count,note:D.note||'',text,ownerEdit:{at:Date.now()}});OED=null;render(true)}
     catch(e){if(m){m.className='sm bad';m.textContent='Couldn\u2019t save: '+(e?.message||'try again')}b.disabled=false}
   },
