@@ -182,9 +182,10 @@ const bad=x=>x==='short'||x==='over';
 function calc(date){
   const d=DAYS[date]||{},V=VER[date]||{},pos=d.pos||{},act=d.actual||{};
   const S=shiftsFor(date);
+  const PI=num(pos.payin),WD=num(pos.withdraw),DM=PI!=null||WD!=null;
   const shifts=SH.map(k=>{
     const e=S[k],c=e?.count||null,v=V[k]||{};
-    const cs=c?r2((+c.total||0)-(+c.floatIn||0)+(+c.payouts||0)):null;
+    const cs=c?r2((+c.total||0)-(+c.floatIn||0)+(DM?0:(+c.payouts||0))):null;
     const fl=c?(+c.floatIn||0):(+CFG.float||0);const ceRaw=num(e?.sales?.cash);const ce=ceRaw==null?null:r2(ceRaw-fl);const cashChk=cs==null||ce==null?null:r2(cs-ce);
     const cashout=c&&k==='PM'?+c.cashout:null,oc=num(v.ownerCount),own=cashout==null||oc==null?null:r2(oc-cashout);
     const ownSt=own==null?(v.collected&&cashout!=null?'wait':'none'):Math.abs(own)<=tol()?'ok':own<0?'short':'over';
@@ -192,13 +193,14 @@ function calc(date){
   });
   const sumS=f=>{const vals=shifts.map(f).filter(x=>x!=null);return vals.length?r2(vals.reduce((a,b)=>a+b,0)):null};
   const rows=CH.map(ch=>{
-    const exp=num(pos[ch.k]);const per={};for(const sh of shifts)per[sh.k]=ch.k==='cash'?sh.ce:num(sh.e?.sales?.[ch.k]);
+    const exp=num(pos[ch.k]);const expC=ch.k==='cash'&&DM&&exp!=null?r2(exp+(PI||0)-(WD||0)):exp;const per={};for(const sh of shifts)per[sh.k]=ch.k==='cash'?sh.ce:num(sh.e?.sales?.[ch.k]);
     const stf=per.PM;
-    const fee=ch.k==='cash'?0:(+CFG.fee?.[ch.k]||0);const net=exp==null?null:r2(exp*(1-fee/100));
+    const fee=ch.k==='cash'?0:(+CFG.fee?.[ch.k]||0);const net=expC==null?null:r2(expC*(1-fee/100));
     let a=null,src='';
-    if(ch.k==='cash'){const pc=shifts[1].c;a=shifts[1].cs;if(a!=null)src=`Drawer ${peso(+pc.total||0)} − ${peso(+pc.floatIn||0)} float${+pc.payouts?` + ${peso(+pc.payouts)} paid out`:''}`}
+    if(ch.k==='cash'){const pc=shifts[1].c;a=shifts[1].cs;if(a!=null)src=`Drawer ${peso(+pc.total||0)} − ${peso(+pc.floatIn||0)} float${!DM&&+pc.payouts?` + ${peso(+pc.payouts)} paid out`:''}`}
     else if(act[ch.k]&&act[ch.k].amt!=null){a=+act[ch.k].amt;src=act[ch.k].src||'Manual entry'}
-    return{...ch,exp,per,stf,fee,net,a,src,...status(net,a),...cmpPS(exp,stf)};
+    const zNote=ch.k==='cash'&&DM&&exp!=null?`sales ${peso(exp)}${PI?` + pay in ${peso(PI)}`:''}${WD?` − withdrawal ${peso(WD)}`:''}`:'';
+    return{...ch,exp,expC,zNote,per,stf,fee,net,a,src,...status(net,a),...cmpPS(expC,stf)};
   });
   const perT={};for(const sh of shifts)perT[sh.k]=num(sh.e?.sales?.pos);
   const posT=num(pos.total),stfT=perT.PM;const tot=cmpPS(posT,stfT);
@@ -445,11 +447,14 @@ function vPos(){
     <div class="card"><h3>2 · Totals from the Z Reading</h3><div class="f2">
       ${CH.map(ch=>`<div><label for="p_${ch.k}">${h(ch.n)}</label><input id="p_${ch.k}" inputmode="decimal" data-pd="${ch.k}" value="${h(P[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
       <div><label for="p_total">Total sales</label><input id="p_total" inputmode="decimal" data-pd="total" value="${h(P.total??'')}" placeholder="0.00"></div></div>
-      <p id="posSum" class="sm"></p>
+      <h3 style="margin:16px 0 8px;font-size:16px">Cash in / out of the drawer</h3><div class="f2">
+      <div><label for="p_payin">Pay In</label><input id="p_payin" inputmode="decimal" data-pd="payin" value="${h(P.payin??'')}" placeholder="0.00"></div>
+      <div><label for="p_withdraw">Less Withdrawal</label><input id="p_withdraw" inputmode="decimal" data-pd="withdraw" value="${h(P.withdraw??'')}" placeholder="0.00"></div></div>
+      <p id="posSum" class="sm"></p><p id="drawerLine" class="sm"></p>
       <div class="row" style="margin-top:12px"><button class="pri" data-cmd="saveZ">Save Z Reading</button><span id="zMsg" class="sm mut">${sp.at?'Saved '+h(tm(sp.at))+' · <a href="#day">See the breakdown</a>':''}</span></div></div>
   </div>`;
 }
-function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
+function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const dl=$('#drawerLine');if(dl){const c=num(P.cash);dl.innerHTML=c==null?'':`Cash expected in the drawer at closing: <b>${h(peso(r2((+CFG.float||0)+c+(num(P.payin)||0)-(num(P.withdraw)||0))))}</b> <span class="mut">(₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash + cash sales + pay in − withdrawal)</span>`}const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
 
 /* ---------- Owner: Day ---------- */
 function vDay(){
@@ -469,7 +474,7 @@ function vDay(){
   if(C.amCashOff)banners.push(`AM shift · drawer count is ${sgn(C.am.cashChk)} vs the cash sales AM entered (for reference)`);
   const pc=v=>`<td class="n">${h(peso(v))}</td>`;
   const rows=C.rows.map(r=>`<tr><td><b>${h(r.n)}</b>${r.s?` <span class="mut sm">${h(r.s)}</span>`:''}</td>
-    <td class="n">${h(peso(r.exp))}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
+    <td class="n">${h(peso(r.expC))}${r.zNote?`<div class="sm mut">${h(r.zNote)}</div>`:''}</td><td class="n mut">${h(peso(r.per.AM))}${r.k==='cash'&&C.am.ceRaw!=null?`<div class="sm">typed ${h(peso(C.am.ceRaw))} − ${h(peso(C.am.fl))}</div>`:''}</td><td class="n"><b>${h(peso(r.stf))}</b>${r.k==='cash'&&C.pm.ceRaw!=null?`<div class="sm mut">typed ${h(peso(C.pm.ceRaw))} − ${h(peso(C.pm.fl))} starting cash</div>`:''}</td><td>${chip(r.ps,r.pd)}</td>
     <td class="n">${h(peso(r.net))}${r.fee?`<div class="sm mut">after ${h(r.fee)}% fee</div>`:''}</td>
     <td>${r.k==='cash'?`<span class="n" style="display:block">${h(peso(r.a))}</span>`:`<input inputmode="decimal" data-act="${r.k}" value="${r.a??''}" placeholder="0.00" aria-label="${h(r.n)} actually received">`}<div class="sm mut" style="text-align:right">${h(r.src)}</div></td>
     <td>${chip(r.st,r.diff)}</td></tr>`).join('');
@@ -672,7 +677,7 @@ const CMD={
     try{
       const images=[...(sp.images||[])];const files={};
       for(const i of [0,1])if(Z.files[i]){m.textContent=`Saving screenshot ${i+1}…`;const f=await upload(Z.files[i],'Z Reading');if(!f)throw new Error('screenshot upload failed');images[i]={id:f.id,name:f.name};files[f.id]=f}
-      const pos={images:images.filter(Boolean),at:Date.now()};for(const k of [...CH.map(c=>c.k),'total'])pos[k]=num(P[k]);
+      const pos={images:images.filter(Boolean),at:Date.now()};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw'])pos[k]=num(P[k]);
       await saveDay(cur,Object.keys(files).length?{pos,files}:{pos});
       zdraft[cur]={files:[null,null],urls:[null,null]};P._dirty=false;P._at=pos.at;
       render(true);const mm=$('#zMsg');if(mm){mm.className='sm ok';mm.innerHTML='Saved ✓ · <a href="#day">See the breakdown</a>'}
@@ -681,7 +686,7 @@ const CMD={
   },
   async fixPos(b){
     const P=getPos();b.disabled=true;$('#posSaved').textContent='Saving…';
-    try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
+    try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
     catch(e){$('#posSaved').textContent='Not saved'}finally{b.disabled=false}
   },
   async impApply(b){
@@ -757,4 +762,3 @@ render(true);
 </script>
 </body>
 </html>
-
