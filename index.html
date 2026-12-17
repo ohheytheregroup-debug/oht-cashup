@@ -378,7 +378,7 @@ function entryCard(k){
   const c=e.count,mine=e.staffId===SESS?.id;
   return `<div class="card"><h3>${k} shift · ${h(sname(e.staffId,e.staffName))}${mine?' (you)':''}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}${mine?'':' · view only'}</p>
   <div class="lines">${CH.map(ch=>`<div><span>${h(ch.n)}</span><span class="n">${h(peso(num(e.sales?.[ch.k])))}</span></div>`).join('')}
-  <div><span>Total sales (POS)</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
+  <div><span>Total Payments</span><span class="n">${h(peso(num(e.sales?.pos)))}</span></div></div>
   ${c?`<p class="sm" style="margin:10px 0 0">Drawer counted <b>${h(peso(c.total))}</b>${k==='PM'&&c.cashout!=null?` · cashout <b>${h(peso(c.cashout))}</b>`:''}</p>`:''}
   ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details></div>`;
 }
@@ -395,7 +395,7 @@ function vEntry(){
   <div class="grid" style="margin-top:0">
   <div class="card"><h3>1 · ${SHIFT==='PM'?'Whole-day sales at closing':'AM sales so far'}</h3><div class="f2">
     ${CH.map(ch=>`<div><label for="s_${ch.k}">${ch.k==='cash'?`Cash (including ₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash)`:h(ch.n)}</label><input id="s_${ch.k}" inputmode="decimal" data-sf="${ch.k}" value="${h(D.sales[ch.k]??'')}" placeholder="0.00"></div>`).join('')}
-    <div><label for="s_pos">${SHIFT==='PM'?'Whole-day':'AM'} total sales (POS)</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
+    <div><label for="s_pos">Total Payments${SHIFT==='PM'?' (whole day)':''}</label><input id="s_pos" inputmode="decimal" data-sf="pos" value="${h(D.sales.pos??'')}" placeholder="0.00"></div></div>
     <p id="sSum" class="sm"></p></div>
   <div class="card"><h3>2 · Cash count at end of ${SHIFT}</h3>
     <div class="den">${DEN.map(dn=>`<b>₱${dn}</b><input inputmode="numeric" data-den="${dn}" value="${h(D.d[dn]??'')}" placeholder="pcs" aria-label="Number of ₱${dn} bills"><span class="n" id="a${dn}"></span>`).join('')}
@@ -424,8 +424,10 @@ function updEntry(){
   const cs=r2(T.total-(num(D.floatIn)||0)+(num(D.payouts)||0));$('#cSales').textContent=peso(cs);
   const ec=num(D.sales.cash)==null?null:r2(num(D.sales.cash)-(num(D.floatIn)||0));
   $('#cChk').innerHTML=ec==null?'':Math.abs(cs-ec)<=tol()?`<span class="ok">✓ Matches the cash you typed.</span>`:`<span class="warn">The drawer count doesn’t match the cash you typed (${h(sgn(r2(cs-ec)))}). Please recount or check.</span>`;
-  const s=CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0),t=num(D.sales.pos);
-  $('#sSum').innerHTML=t!=null&&Math.abs(t-s)>tol()?`<span class="warn">The payment modes add up to ${h(peso(s))}, not ${h(peso(t))}.</span>`:`<span class="mut">Payment modes add up to ${h(peso(s))}.</span>`;
+  const fl=num(D.floatIn)||0,hasCash=num(D.sales.cash)!=null;
+  const s=r2(CH.reduce((a,c)=>a+(num(D.sales[c.k])||0),0)-(hasCash?fl:0)),t=num(D.sales.pos);
+  const how=hasCash?` (cash minus the ${peso(fl)} starting cash)`:'';
+  $('#sSum').innerHTML=t!=null&&Math.abs(t-s)>tol()?`<span class="warn">The payment modes add up to ${h(peso(s))}${h(how)}, not ${h(peso(t))}.</span>`:`<span class="mut">Payment modes add up to ${h(peso(s))}${h(how)}.</span>`;
   $('#rep').textContent=reportText(D);
 }
 
@@ -463,7 +465,7 @@ function editCard(k){
   const inp=(id,lbl,val)=>`<div><label for="oe_${id}">${lbl}</label><input id="oe_${id}" inputmode="decimal" data-oe="${id}" value="${h(val??'')}"></div>`;
   return `<div class="card" style="border-top-color:var(--warn)"><h3>Editing ${k} entry · ${h(sname(D.staffId,D.staffName))}</h3>
   <p class="sm mut" style="margin-top:-8px">Your changes will be marked \u201cedited by owner\u201d.</p>
-  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos','Total sales (POS)',D.sales.pos)}</div>
+  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos','Total Payments',D.sales.pos)}</div>
   <label style="margin-top:14px">Cash count (pieces)</label><div class="f2">${DEN.map(dn=>`<div><label for="oe_d${dn}">₱${dn}</label><input id="oe_d${dn}" inputmode="numeric" data-oe="d${dn}" value="${h(D.d[dn]||'')}"></div>`).join('')}${inp('coins','Coins (amount)',D.coins)}</div>
   <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
   <div><label for="oe_note" style="margin-top:12px">Note</label><input id="oe_note" data-oe="note" value="${h(D.note||'')}"></div>
@@ -513,7 +515,7 @@ function vDay(){
   <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
   ${banners.map(b=>`<p class="miss">${h(b)}</p>`).join('')}
   <div class="tcard scroll"><table class="rec stack"><thead><tr><th>Payment mode</th><th class="n">POS says (Z Reading)</th><th class="n">AM typed (reference)</th><th class="n">PM typed</th><th>Did PM type it right?</th><th class="n">Should receive</th><th class="n">Actually received</th><th>Is the money there?</th></tr></thead><tbody>${rows}
-  <tr class="tot"><td>Total sales</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
+  <tr class="tot"><td>Total Payments</td><td class="n">${h(peso(C.posT))}</td><td class="n mut">${h(peso(C.perT.AM))}</td><td class="n">${h(peso(C.stfT))}</td><td>${chip(C.tot.ps,C.tot.pd)}</td><td class="n">${h(peso(C.netSum))}</td><td class="n">${h(peso(C.got))}</td><td></td></tr></tbody></table></div>
   <p class="help"><b>Did PM type it right?</b> compares what the PM cashier typed with your Z Reading — a mismatch is usually a typing mistake. <b>Is the money there?</b> compares the money actually in the drawer or account with what the POS says — a mismatch here means money is short or over. POS figures come from your <a href="#pos">Z Reading</a>. Type bank and app payouts in Actually received and press Tab, or use <a href="#import">imports</a>.</p>
   <div class="grid">${C.shifts.map(shiftCard).join('')}
     <div class="card"><h3>Files</h3>${files.length?`<div class="files">${files.map(f=>`<a href="${h(signed(f.id)||'#')}" target="_blank" rel="noopener">${h(f.name)}</a><span class="sm mut">${h(f.kind)} · ${h(tm(f.at))}</span>`).join('')}</div>`:'<p class="mut">No files uploaded.</p>'}</div>
