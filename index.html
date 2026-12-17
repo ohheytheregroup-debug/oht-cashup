@@ -345,7 +345,7 @@ function startData(){
   SB.channel('cashup').on('postgres_changes',{event:'*',schema:'public'},p=>reloadSoon(p.table)).subscribe();
 }
 function signIn(role,sess){SHIFT=shiftOf();ROLE=role;SESS=sess;loginErr='';last=Date.now();location.hash=role==='owner'?'overview':'entry';startData();render(true)}
-function signOut(msg){if(SB){SB.removeAllChannels();SB.auth.signOut().catch(()=>{})}subbed=false;DAYS={};VER={};ENT={};STAFF=null;ROLE=null;SESS=null;loginErr=msg||'';asStaff=false;setOwnerPw=false;for(const k in draft)delete draft[k];for(const k in posDraft)delete posDraft[k];imp=null;history.replaceState(null,'',location.pathname+location.search);render(true)}
+function signOut(msg){OED=null;if(SB){SB.removeAllChannels();SB.auth.signOut().catch(()=>{})}subbed=false;DAYS={};VER={};ENT={};STAFF=null;ROLE=null;SESS=null;loginErr=msg||'';asStaff=false;setOwnerPw=false;for(const k in draft)delete draft[k];for(const k in posDraft)delete posDraft[k];imp=null;history.replaceState(null,'',location.pathname+location.search);render(true)}
 $('#out').onclick=()=>signOut();
 let last=Date.now();
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{last=Date.now()},{capture:true,passive:true}));
@@ -457,6 +457,19 @@ function vPos(){
 function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;const dl=$('#drawerLine');if(dl){const c=num(P.cash);dl.innerHTML=c==null?'':`Cash expected in the drawer at closing: <b>${h(peso(r2((+CFG.float||0)+c+(num(P.payin)||0)-(num(P.withdraw)||0))))}</b> <span class="mut">(₱${(+CFG.float||0).toLocaleString('en-PH')} starting cash + cash sales + pay in − withdrawal)</span>`}const t=num(P.total),sum=CH.reduce((a,c)=>a+(num(P[c.k])||0),0);el.innerHTML=t!=null&&Math.abs(t-sum)>tol()?`<span class="warn">The payment totals add up to ${h(peso(sum))}, not ${h(peso(t))}. Check for a typo.</span>`:`<span class="mut">Payment totals add up to ${h(peso(sum))}.</span>`}
 
 /* ---------- Owner: Day ---------- */
+let OED=null;
+function editCard(k){
+  const D=OED;const prev=SHIFT;SHIFT=k;const T=countTotals(D);SHIFT=prev;
+  const inp=(id,lbl,val)=>`<div><label for="oe_${id}">${lbl}</label><input id="oe_${id}" inputmode="decimal" data-oe="${id}" value="${h(val??'')}"></div>`;
+  return `<div class="card" style="border-top-color:var(--warn)"><h3>Editing ${k} entry · ${h(sname(D.staffId,D.staffName))}</h3>
+  <p class="sm mut" style="margin-top:-8px">Your changes will be marked \u201cedited by owner\u201d.</p>
+  <label style="margin-top:6px">Sales</label><div class="f2">${CH.map(ch=>inp('s_'+ch.k,ch.k==='cash'?`Cash (incl. ₱${(+CFG.float||0).toLocaleString('en-PH')} start)`:h(ch.n),D.sales[ch.k])).join('')}${inp('s_pos','Total sales (POS)',D.sales.pos)}</div>
+  <label style="margin-top:14px">Cash count (pieces)</label><div class="f2">${DEN.map(dn=>`<div><label for="oe_d${dn}">₱${dn}</label><input id="oe_d${dn}" inputmode="numeric" data-oe="d${dn}" value="${h(D.d[dn]||'')}"></div>`).join('')}${inp('coins','Coins (amount)',D.coins)}</div>
+  <div class="f2" style="margin-top:12px">${inp('floatIn','Opening float',D.floatIn)}${k==='PM'?inp('leave','Leave for tomorrow',D.leave):''}${inp('payouts','Cash paid out',D.payouts)}<div><label for="oe_payNote">Paid out for</label><input id="oe_payNote" data-oe="payNote" value="${h(D.payNote||'')}"></div></div>
+  <div><label for="oe_note" style="margin-top:12px">Note</label><input id="oe_note" data-oe="note" value="${h(D.note||'')}"></div>
+  <p class="sm" style="margin-top:12px">Counted <b id="oeTot">${h(peso(T.total))}</b>${k==='PM'?` · cashout <b id="oeOut">${h(peso(T.cashout))}</b>`:''}</p>
+  <div class="row" style="margin-top:10px"><button class="pri" data-cmd="oeSave">Save changes</button><button data-cmd="oeCancel">Cancel</button><span id="oeMsg" class="sm"></span></div></div>`;
+}
 function vDay(){
   const C=calc(cur);
   let head;
@@ -480,6 +493,7 @@ function vDay(){
     <td>${chip(r.st,r.diff)}</td></tr>`).join('');
   const files=Object.values(C.d.files||{}).sort((a,b)=>a.at-b.at);
   const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
+    if(e&&OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
     if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p></div>`;
     return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(sname(e.staffId,e.staffName))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>
     ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
@@ -493,7 +507,8 @@ function vDay(){
       <label for="oc_${sh.k}">Your own count</label><div class="row"><input id="oc_${sh.k}" data-oc="${sh.k}" inputmode="decimal" style="max-width:170px" value="${v.ownerCount??''}" placeholder="0.00">${chip(sh.ownSt,sh.own)}</div>`:'<p class="sm mut" style="margin-top:10px">For reference only — the PM closing is the day\u2019s baseline and the only cashout.</p>'}`
       :`<p class="mut">No cash count.</p>`}
     ${e.note?`<p class="sm">“${h(e.note)}”</p>`:''}<details><summary class="sm">Report text</summary><pre class="rep">${h(e.text||'')}</pre></details>
-    <button data-cmd="delEntry" data-k="${sh.k}" style="margin-top:12px">🗑 Delete ${sh.k} entry</button></div>`};
+    ${e.ownerEdit?`<p class="sm warn" style="margin-top:8px">✏️ Edited by owner · ${h(tm(e.ownerEdit.at))}</p>`:''}
+    <div class="row" style="margin-top:12px"><button data-cmd="editEntry" data-k="${sh.k}">✏️ Edit ${sh.k} entry</button><button data-cmd="delEntry" data-k="${sh.k}">🗑 Delete</button></div></div>`};
   return `<section class="verdict"><p class="mut">${h(nice(cur))}</p><h2>${head}</h2>
   <div class="figs"><div><b>${h(peso(C.posT??(C.hasPos?C.posSum:null)))}</b><span>Z Reading</span></div><div><b>${h(peso(C.stfT))}</b><span>PM closing entry</span></div><div><b>${h(peso(C.got))}</b><span>Actually received</span></div><div><b class="${C.cashoutN&&C.collectedN<C.cashoutN?'warn':''}">${h(peso(C.cashout))}</b><span>PM cashout · ${C.cashoutN?(C.collectedN?'collected':'not collected'):'not counted yet'}</span></div></div></section>
   ${banners.map(b=>`<p class="miss">${h(b)}</p>`).join('')}
@@ -684,6 +699,36 @@ const CMD={
     }catch(e){const mm=$('#zMsg');if(mm){mm.className='sm bad';mm.textContent='Couldn’t save: '+(e?.message||'try again')}}
     finally{const bb=main.querySelector('[data-cmd=saveZ]');if(bb)bb.disabled=false}
   },
+  editEntry(b){const k=b.dataset.k,e=ENT[`${cur}--${k}`];if(!e)return;const c=e.count||{};
+    OED={key:`${cur}--${k}`,k,staffId:e.staffId,staffName:e.staffName,sales:{...(e.sales||{})},d:{...(c.d||{})},coins:c.coins??'',floatIn:c.floatIn??(+CFG.float||0),leave:c.leave??(+CFG.float||0),payouts:c.payouts??'',payNote:c.payNote||'',note:e.note||''};render(true)},
+  oeCancel(){OED=null;render(true)},
+  async oeSave(b){
+    const D=OED;if(!D)return;b.disabled=true;const m=$('#oeMsg');
+    const prev=SHIFT;SHIFT=D.k;const T=countTotals(D);const text=reportText(D);SHIFT=prev;
+    const d={};for(const dn of DEN)d[dn]=+D.d[dn]||0;const sales={};for(const k of [...CH.map(c=>c.k),'pos'])sales[k]=num(D.sales[k]);
+    const count=T.total>0?{d,coins:num(D.coins)||0,floatIn:num(D.floatIn)||0,payouts:num(D.payouts)||0,payNote:D.payNote||'',leave:D.k==='PM'?(num(D.leave)||0):null,total:T.total,cashout:D.k==='PM'?T.cashout:null}:null;
+    try{await DB.doc('entries/'+D.key).update({sales,count,note:D.note||'',text,ownerEdit:{at:Date.now()}});OED=null;render(true)}
+    catch(e){if(m){m.className='sm bad';m.textContent='Couldn\u2019t save: '+(e?.message||'try again')}b.disabled=false}
+  },
+  async delEntry(b){
+    if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to delete';b.classList.add('pri');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑 Delete';b.classList.remove('pri')}},5000);return}
+    b.disabled=true;try{await DB.doc(`entries/${cur}--${b.dataset.k}`).delete()}catch(e){note('Could not delete the entry.');b.disabled=false}
+  },
+  zClear(b){const i=+b.dataset.i,Z=zd();if(Z.urls[i])URL.revokeObjectURL(Z.urls[i]);Z.files[i]=null;Z.urls[i]=null;render(true)},
+  async zDel(b){
+    if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to delete';b.classList.add('pri');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑 Delete screenshot';b.classList.remove('pri')}},5000);return}
+    b.disabled=true;const i=+b.dataset.i,m=$('#zMsg');
+    try{
+      const ref=DB.doc('days/'+cur);const snap=await ref.get();if(!snap.exists)return;
+      const d=JSON.parse(JSON.stringify(snap.data()));const pos=d.pos||{};const imgs=[...(pos.images||[])];const [rm]=imgs.splice(i,1);
+      pos.images=imgs;pos.at=Date.now();d.pos=pos;
+      if(rm&&d.files)delete d.files[rm.id];
+      await ref.set(d);
+      if(rm){try{await SB.storage.from('files').remove([rm.id])}catch(e){}}
+      if(posDraft[cur])delete posDraft[cur];
+      render(true);const mm=$('#zMsg');if(mm){mm.className='sm ok';mm.textContent='Screenshot deleted. Add the right one and press Save Z Reading. Check the totals still match it.'}
+    }catch(e){if(m){m.className='sm bad';m.textContent='Couldn’t delete: '+(e?.message||e?.code||'try again')}b.disabled=false}
+  },
   async fixPos(b){
     const P=getPos();b.disabled=true;$('#posSaved').textContent='Saving…';
     try{const pos={at:Date.now(),edited:true};for(const k of [...CH.map(c=>c.k),'total','payin','withdraw'])pos[k]=num(P[k]);await saveDay(cur,{pos});P._dirty=false;P._at=pos.at;$('#posSaved').textContent='Saved ✓'}
@@ -730,6 +775,7 @@ main.addEventListener('input',e=>{
   if(t.dataset.den){const D=getDraft();D.d[t.dataset.den]=t.value.replace(/[^0-9]/g,'');D.dirty=true;updEntry()}
   else if(t.dataset.cf){const D=getDraft();D[t.dataset.cf]=t.value;D.dirty=true;updEntry()}
   else if(t.dataset.sf){const D=getDraft();D.sales[t.dataset.sf]=t.value;D.dirty=true;updEntry()}
+  else if(t.dataset.oe&&OED){const k=t.dataset.oe;if(k.startsWith('s_'))OED.sales[k.slice(2)]=t.value;else if(/^d\d+$/.test(k))OED.d[k.slice(1)]=t.value.replace(/[^0-9]/g,'');else OED[k]=t.value;const prev=SHIFT;SHIFT=OED.k;const T=countTotals(OED);SHIFT=prev;const a=$('#oeTot'),o=$('#oeOut');if(a)a.textContent=peso(T.total);if(o)o.textContent=peso(T.cashout)}
   else if(t.dataset.pd){const P=getPos();P[t.dataset.pd]=t.value;P._dirty=true;updPos()}
 });
 main.addEventListener('change',async e=>{
@@ -743,7 +789,7 @@ main.addEventListener('change',async e=>{
   else if(t.dataset.imp){const k=t.dataset.imp;imp||={ch:'gcash',skip:{}};imp[k]=t.type==='checkbox'?t.checked:(k==='ch'||k==='ft')?t.value:(+t.value||0);if(k==='dc'||k==='ac'||k==='fc')imp[k]=+t.value;if(k==='hdr')guessCols();renderImp()}
   else if(t.id==='mon'&&t.value){month=t.value;render(true)}
 });
-$('#date').addEventListener('change',e=>{if(e.target.value){cur=e.target.value;month=null;render(true)}});
+$('#date').addEventListener('change',e=>{if(e.target.value){OED=null;cur=e.target.value;month=null;render(true)}});
 $('#prev').onclick=()=>{cur=addD(cur,-1);month=null;render(true)};
 $('#next').onclick=()=>{cur=addD(cur,1);month=null;render(true)};
 $('#tday').onclick=()=>{cur=today();month=null;render(true)};
