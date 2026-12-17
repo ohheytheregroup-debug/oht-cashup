@@ -471,6 +471,20 @@ function updPos(){const P=posDraft[cur]||{};const el=$('#posSum');if(!el)return;
 
 /* ---------- Owner: Day ---------- */
 let OED=null;
+function shiftStatus(sh){
+  const e=sh.e;if(!e)return '';const S=e.sales||{},fl=sh.c?(+sh.c.floatIn||0):(+CFG.float||0);
+  const any=CH.some(c=>num(S[c.k])!=null),t=num(S.pos);
+  const sum=any?r2(CH.reduce((a,c)=>a+(num(S[c.k])||0),0)-(num(S.cash)!=null?fl:0)):null;
+  const pd=sum!=null&&t!=null?r2(sum-t):null,cd=sh.cashChk;
+  const lab=(d,ok)=>d==null?'<span class="mut">not enough info</span>':Math.abs(d)<=tol()?`<span class="ok">✓ ${ok}</span>`:d<0?`<span class="bad">Short ${h(peso(-d))}</span>`:`<span class="warn">Over ${h(peso(d))}</span>`;
+  let main;
+  if(cd!=null&&Math.abs(cd)>tol())main=cd<0?`<span class="chip bad bigchip">Cash short ${h(peso(-cd))}</span>`:`<span class="chip warn bigchip">Cash over ${h(peso(cd))}</span>`;
+  else if(pd!=null&&Math.abs(pd)>tol())main=pd<0?`<span class="chip bad bigchip">Payments short ${h(peso(-pd))}</span>`:`<span class="chip warn bigchip">Payments over ${h(peso(pd))}</span>`;
+  else if(cd==null&&pd==null)main=`<span class="chip wait bigchip">Incomplete</span>`;
+  else main=`<span class="chip ok bigchip">✓ Balanced</span>`;
+  return `<div style="margin:4px 0 12px"><div class="row">${main}</div>
+    <div class="sm" style="margin-top:6px">Cash count vs cash typed: ${lab(cd,'Matches')}<br>Payment modes vs Total Payment: ${lab(pd,'Matches')}</div></div>`;
+}
 function editCard(k){
   const D=OED;const prev=SHIFT;SHIFT=k;const T=countTotals(D);SHIFT=prev;
   const inp=(id,lbl,val)=>`<div><label for="oe_${id}">${lbl}</label><input id="oe_${id}" inputmode="decimal" data-oe="${id}" value="${h(val??'')}"></div>`;
@@ -509,7 +523,7 @@ function vDay(){
   const shiftCard=sh=>{const e=sh.e,c=sh.c,v=sh.v;
     if(OED&&OED.key===`${cur}--${sh.k}`)return editCard(sh.k);
     if(!e)return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'}</h3><p class="${sh.k==='PM'?'miss':'mut'}">No ${sh.k} entry yet.</p><button data-cmd="newEntry" data-k="${sh.k}" style="margin-top:10px">➕ Enter ${sh.k} for staff</button></div>`;
-    return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(whoE(e))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>
+    return `<div class="card"><h3>${sh.k==='AM'?'AM shift (reference)':'PM closing'} · ${h(whoE(e))}</h3><p class="sm mut" style="margin-top:-8px">Saved ${h(tm(e.at))}</p>${shiftStatus(sh)}
     ${sh.missing.length?`<p class="sm bad">Missing: ${h(sh.missing.join(', '))}</p>`:''}
     ${c?`<div class="lines"><div><span>Counted in drawer</span><b class="n">${h(peso(c.total))}</b></div>
       <div><span>Less opening float</span><span class="n">−${h(peso(+c.floatIn||0))}</span></div>
