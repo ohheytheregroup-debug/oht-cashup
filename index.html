@@ -164,8 +164,8 @@ const sgn=n=>n==null?'—':(n>0?'+':'')+peso(n);
 const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isNaN(v)?null:v;let s=String(v).trim();const neg=/^\(.*\)$/.test(s)||/^-/.test(s)||/^₱?\s*-/.test(s);s=s.replace(/[^0-9.]/g,'');if(!s||s==='.')return null;const n=parseFloat(s);return isNaN(n)?null:(neg?-n:n)};
 const tm=at=>at?new Date(at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const DEN=[1000,500,200,100,50,20];
-const CH=[{k:'cash',n:'Cash'},{k:'gcash',n:'GCash'},{k:'grab',n:'GrabFood'},{k:'panda',n:'FoodPanda'},{k:'gterm',n:'Grab Terminal'},{k:'bank',n:'Bank Transfer',s:'UnionBank'}];
-const DEF={label:'OHT Report',float:3000,tol:1,fee:{gcash:0,grab:0,panda:0,gterm:0,bank:0}};
+const CH=[{k:'cash',n:'Cash'},{k:'gcash',n:'GCash'},{k:'grab',n:'GrabFood'},{k:'panda',n:'FoodPanda'},{k:'shopee',n:'ShopeeFood'},{k:'gterm',n:'Grab Terminal'},{k:'bank',n:'Bank Transfer',s:'UnionBank'}];
+const DEF={label:'OHT Report',float:3000,tol:1,fee:{gcash:0,grab:0,panda:0,shopee:0,gterm:0,bank:0}};
 const IDLE=15*60*1000;
 
 let SB=null,DB=null,ME=null,SAMPLE=true;const SIGNED={},SIGNING={};
@@ -276,6 +276,7 @@ const isSheet=f=>/\.(csv|xlsx|xls|txt)$/i.test(f.name);
 function classify(t){
   t=String(t||'').toLowerCase().trim();if(!t)return null;
   if(/panda/.test(t))return'panda';
+  if(/shopee/.test(t))return'shopee';
   if(/grab/.test(t)&&/terminal|card|qr|pos|pay/.test(t))return'gterm';
   if(/grab/.test(t))return'grab';
   if(/g\s?-?cash/.test(t))return'gcash';
@@ -733,7 +734,7 @@ function vOverview(){
 }
 
 /* ---------- Owner: History ---------- */
-const SHORT={cash:'Cash',gcash:'GCash',grab:'GrabFood',panda:'Panda',gterm:'Grab Term.',bank:'Bank'};
+const SHORT={cash:'Cash',gcash:'GCash',grab:'GrabFood',panda:'Panda',shopee:'Shopee',gterm:'Grab Term.',bank:'Bank'};
 function moneyChips(d,C){return `<div class="mchips">${C.rows.map(r=>{if(r.st==='none')return '';const v=r.st==='ok'?'✓':r.st==='wait'?'…':r.st==='nopos'?'?':sgn(r.diff);return `<button class="mchip ${CLS[r.st]}" data-det="${d}|${r.k}">${h(SHORT[r.k])} ${h(v)}</button>`}).join('')||'<span class="mut sm">—</span>'}</div>`}
 function vHistory(){
   const m=month||cur.slice(0,7);const [y,mo]=m.split('-').map(Number);const lastD=new Date(y,mo,0).getDate();
